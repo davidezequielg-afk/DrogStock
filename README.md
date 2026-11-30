@@ -10,7 +10,7 @@ Droguerías soportadas:
 | **Droguería del Sud** | Dos modos. Con **número de cliente y clave** (`DELSUD_USER` sin `@`; no hace falta `DELSUD_URL`) usa la **API oficial** de DDS por HTTP, sin ventana ni captcha: **busca por código de barras o de material, no por nombre** (ver abajo). Con **correo** usa el portal web: el login (reCAPTCHA) se hace **una vez** en una ventana y después la sesión se renueva por HTTP | Funciona |
 | **Asoprofarma** | Igual que Del Sud (catálogo completo + stock por troquel) | Funciona |
 
-### Droguerías con login por captcha: Del Sud y Asoprofarma
+### Droguerías con login por captcha: Asoprofarma (y el portal web de Del Sud, que es opcional)
 
 Su login tiene verificación anti-robots (reCAPTCHA), por eso la app **no inicia sesión por HTTP** ni evade el captcha: el login lo hace siempre una ventana de navegador real. Pero **solo hace falta una vez**; después todo es HTTP, sin ventana:
 
@@ -291,4 +291,4 @@ docker compose up -d --build
 - Para actualizar: `git pull` (o reemplazar los archivos) y `docker compose up -d --build`.
 - Dirección https pública sin abrir puertos: túnel de Cloudflare opcional, ver los comentarios de `docker-compose.yml` (`docker compose --profile tunel up -d`).
 
-**Límite importante:** dentro de Docker no hay pantalla, así que no pueden abrirse las ventanas de Chrome para iniciar sesión con captcha. Funcionan **Suizo** (login HTTP) y **Del Sud por API**. **Asoprofarma** y el portal web de Del Sud (el que pide captcha) siguen necesitando el servidor en una PC con Windows, o una API oficial sin captcha.
+**Límite importante:** dentro de Docker no hay pantalla, así que no pueden abrirse las ventanas de Chrome para iniciar sesión con captcha. Funcionan **Suizo** (login HTTP) y **Del Sud por API**. **Asoprofarma** (y el portal web de Del Sud, que es opcional y no hace falta porque Del Sud ya usa la API) siguen necesitando el servidor en una PC con Windows, o una API oficial sin captcha.
