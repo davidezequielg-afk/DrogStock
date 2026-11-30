@@ -47,15 +47,24 @@ export function tokenDe(req) {
   return m ? m.slice(COOKIE.length + 1) : '';
 }
 
-export const cookieSesion = token =>
-  `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DURACION_MS / 1000}`;
+// Detrás de un proxy con https (Caddy, Cloudflare, Render…) hay que activar TRUST_PROXY=1: así se usa la IP real del
+// visitante (para el límite de intentos), se sabe que la conexión es https y la cookie sale marcada «Secure».
+export const confiaEnProxy = () => /^(1|true|si|sí)$/i.test(process.env.TRUST_PROXY || '');
+export const ipDe = (req, confiar = confiaEnProxy()) =>
+  (confiar && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
+export const esHttps = (req, confiar = confiaEnProxy()) =>
+  Boolean(req.socket.encrypted) || (confiar && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https');
+
+export const cookieSesion = (token, seguro = false) =>
+  `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DURACION_MS / 1000}${seguro ? '; Secure' : ''}`;
 export const cookieBorrada = `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`;
 
 // Defensa contra pedidos enviados desde otra página: si el navegador manda Origin, debe ser este mismo servidor.
-export function mismoOrigen(req) {
+export function mismoOrigen(req, confiar = confiaEnProxy()) {
   const origen = req.headers.origin;
   if (!origen) return true;
-  try { return new URL(origen).host === req.headers.host; } catch { return false; }
+  const host = (confiar && req.headers['x-forwarded-host']) || req.headers.host;
+  try { return new URL(origen).host === String(host).split(',')[0].trim(); } catch { return false; }
 }
 
 // Tras 5 fallos seguidos desde la misma IP con el mismo usuario, se bloquea un minuto.

@@ -13,11 +13,29 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "3000"
+      TRUST_PROXY: "${TRUST_PROXY:-0}"   # 1 cuando hay un proxy https delante (perfil «web» o túnel)
     ports:
       - "${PUERTO_WEB:-3000}:3000"
     volumes:
       - stock-datos:/app/datos
     restart: unless-stopped   # el botón «Reiniciar» de la pantalla funciona gracias a esto
+
+  # SITIO WEB con tu propio dominio (en un servidor con IP pública): https automático con Caddy.
+  #   1) En el DNS de tu dominio, apuntá un registro A a la IP del servidor.
+  #   2) En .env:  DOMINIO=stock.tudominio.com   TRUST_PROXY=1   PUERTO_WEB=127.0.0.1:3000
+  #   3) docker compose --profile web up -d --build      (abrí los puertos 80 y 443 del servidor)
+  web:
+    profiles: ["web"]
+    image: caddy:2
+    command: caddy reverse-proxy --from ${DOMINIO:-localhost} --to stock:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-datos:/data
+    depends_on:
+      - stock
+    restart: unless-stopped
 
   # Opcional: una dirección https pública sin abrir puertos del router (túnel de Cloudflare).
   #   1) Creá un túnel en https://one.dash.cloudflare.com (Zero Trust → Networks → Tunnels) apuntando a http://stock:3000
@@ -35,3 +53,4 @@ services:
 
 volumes:
   stock-datos:
+  caddy-datos:

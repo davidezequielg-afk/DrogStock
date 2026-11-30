@@ -22,7 +22,7 @@ import { generarArchivo, FORMATOS, NOMBRES_ARCHIVO } from '../../dominio/exporta
 import { leerArchivo } from '../../dominio/importacion.js';
 import { buscarEnTodas } from '../../aplicacion/faltas.js';
 import { coleccionJson } from '../../infraestructura/almacen/coleccion.js';
-import { autorizado, crearSesiones, crearLimite, tokenDe, cookieSesion, cookieBorrada, mismoOrigen } from './auth.js';
+import { autorizado, crearSesiones, crearLimite, tokenDe, cookieSesion, cookieBorrada, mismoOrigen, ipDe, esHttps } from './auth.js';
 
 const PUBLIC = path.join(RAIZ, 'public');
 const pagina = nombre => fs.readFileSync(path.join(PUBLIC, nombre));
@@ -117,13 +117,13 @@ export function crearManejador({
 
     if (req.method === 'POST' && url === '/api/login') {
       const { usuario, clave } = await leerBody(req);
-      const k = `${req.socket.remoteAddress}|${String(usuario).toLowerCase()}`;
+      const k = `${ipDe(req)}|${String(usuario).toLowerCase()}`;
       const ku = String(usuario).toLowerCase();
       if (limite.bloqueado(k) || limiteUsuario.bloqueado(ku)) return json(res, 429, { error: 'Demasiados intentos. Esperá un minuto.' });
       const u = await usuarios.verificar(usuario, clave);
       if (!u) { limite.fallo(k); limiteUsuario.fallo(ku); return json(res, 401, { error: 'Usuario o clave incorrectos.' }); }
       limite.ok(k); limiteUsuario.ok(ku);
-      return json(res, 200, u, { 'Set-Cookie': cookieSesion(sesiones.crear(u.usuario)) });
+      return json(res, 200, u, { 'Set-Cookie': cookieSesion(sesiones.crear(u.usuario), esHttps(req)) });
     }
 
     // Ver el stock NO requiere usuario: lo puede consultar cualquiera que llegue a la pantalla.
