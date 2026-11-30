@@ -1,0 +1,77 @@
+STOCK DROGUERIAS - GUIA RAPIDA
+==============================
+
+QUE ES
+Pagina web interna para consultar el stock de productos en las droguerias y hacer pedidos.
+Corre en UNA computadora (el servidor) y las demas la abren desde el navegador.
+
+INSTALACION (Windows 10/11)  -  todo se hace con setup.exe
+  PC SERVIDOR (una sola vez)
+    1. Ejecutar setup.exe y elegir SERVIDOR.
+    2. Elegir la carpeta (disco LOCAL, ej. C:\StockDrogueria; no una carpeta de red).
+    3. Cargar usuario y clave de cada drogueria (se pueden dejar vacios y completar despues en el archivo .env).
+    4. Crear el ADMINISTRADOR del sistema (usuario y clave de 4 numeros).
+    5. Al terminar muestra la direccion, por ejemplo http://192.168.1.10:3000
+       El servidor arranca solo al prender la PC. Instala Node.js si falta.
+  CADA PC DE LA EMPRESA (no instala nada)
+    1. Ejecutar setup.exe y elegir CLIENTE: busca el servidor en la red.
+    2. Deja el icono "Stock Droguerias" en el escritorio.
+
+CONTENIDO DE LA CARPETA DE INSTALACION
+  src\  public\          El programa
+  scripts\               iniciar.bat (uso local / pruebas) y abrir-delsud.bat / abrir-asoprofarma.bat
+                         (para iniciar sesion a mano en esas droguerias)
+  instaladores\          Lugar para el instalador de Node.js (instalar sin internet)
+  .env                   Configuracion (claves de las droguerias). NO compartir.
+  datos\                 Usuarios, pedidos y sesiones guardadas. NO compartir.
+  servidor.log           Mensajes del servidor
+
+LISTA DE PRODUCTOS
+  - La pestana "Productos" (encargado y administrador) guarda el codigo de barras, el nombre y el ultimo estado de cada
+    producto en cada drogueria. Se llena sola con lo que se busca, se pide o se importa; tambien se puede agregar a mano.
+  - "Actualizar estados" consulta cada codigo de barras en las droguerias.
+  - "Descargar catalogo de Del Sud" (una sola vez, ~10 minutos) guarda en esta PC todos los productos de Del Sud
+    (datos\catalogo-delsud.json) y permite que cualquiera busque por nombre. Se puede pausar y retomar.
+  - Del Sud (API) busca por nombre usando esta lista: solo encuentra productos que ya estan cargados.
+  - Para que CUALQUIERA encuentre casi todo por nombre en Del Sud: en "Productos", boton "Cargar catalogo de Asoprofarma"
+    (hace falta Asoprofarma configurada y con sesion iniciada). Repetirlo de vez en cuando.
+
+PRODUCTOS EN FALTA EN VIVO
+  - En Pedidos > "Productos en falta" cada producto muestra si hay stock AHORA en cada drogueria (se actualiza solo cada
+    30 segundos mientras la pantalla esta abierta) y avisa "Hay stock en ..." si en otra drogueria si hay.
+    Para ver las otras droguerias hace falta el codigo de barras del producto (se puede escribir en la tarjeta).
+
+USUARIOS Y PEDIDOS
+  - Ver el stock no pide usuario (salvo que se haya definido ACCESO_CLAVE en el .env).
+    Para hacer pedidos: "Ingresar para pedir" con el usuario que cree el administrador.
+  - El administrador entra, abre la pestana "Usuarios" y crea usuarios eligiendo su rol:
+    Usuario (solo pide), Encargado (revisa pedidos, exporta e importa archivos y sigue los faltantes)
+    En cada pedido, «Ver stock ahora» consulta el stock real de cada producto; al exportar se puede tildar
+    «solo lo que hay stock» para dejar afuera lo que falta.
+    o Administrador (ademas maneja usuarios).
+  - Las claves de los usuarios son de 4 numeros. El administrador puede cambiar nombres y claves,
+    desactivar o eliminar usuarios.
+  - Usuarios de la version anterior (clave de 6 numeros): entran con los PRIMEROS 4 numeros de su clave (sin los
+    ultimos 2) y desde ahi esa pasa a ser su clave. No hay que cambiarlas a mano. Conservar la carpeta datos\.
+  - Si el administrador no se creo con el instalador, se crea al primer arranque con ADMIN_USUARIO /
+    ADMIN_CLAVE del .env; si no hay clave se genera una de 4 numeros y queda en servidor.log.
+
+IMPORTANTE
+  - NO compartir la carpeta del programa en la red: el .env tiene las claves de las droguerias.
+  - Opcional: una ACCESO_CLAVE exige una clave compartida para abrir la pagina (incluso para ver el stock).
+  - Reservar una IP fija para el servidor en el router, para que la direccion no cambie.
+  - Revisar que los terminos de cada drogueria permitan este uso compartido.
+
+SI ALGO FALLA
+  - La pagina no abre desde otra PC: revisar que el servidor este encendido y que
+    el firewall tenga la regla "Stock Droguerias" (la crea el instalador).
+  - Del Sud con API (numero de cliente) busca por CODIGO. Para buscar por NOMBRE: ejecutar scripts\abrir-delsud.bat, entrar
+    con el correo del portal web de Del Sud y dejar esa ventana (solo hace falta una vez; la sesion se renueva sola).
+  - Del Sud / Asoprofarma sin datos: abrir scripts\abrir-delsud.bat o scripts\abrir-asoprofarma.bat
+    e iniciar sesion en esa ventana (solo hace falta cuando la sesion vence).
+  - Mensajes del servidor: archivo servidor.log en la carpeta de instalacion.
+  - Cambiaste el .env o actualizaste el programa: REINICIAR el servidor (reiniciar la PC, o en el Programador de tareas
+    ejecutar de nuevo "Stock Droguerias"). Mientras no se reinicie sigue usando el codigo anterior; el administrador ve
+    un cartel rojo avisandolo.
+  - Una drogueria dice "Falta completar en el archivo .env: ...": completar esas variables en .env y reiniciar. Al arrancar,
+    servidor.log muestra cuales faltan.

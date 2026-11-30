@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Droguerías</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='13' width='24' height='6' rx='3' fill='%234f46e5' transform='rotate(-45 16 16)'/%3E%3Crect x='4' y='13' width='24' height='6' rx='3' fill='%23818cf8' transform='rotate(45 16 16)' opacity='.55'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Stock en droguerías</h1>
+    <div class="quien"><span id="saludo" hidden>Hola, <b id="nombreUsuario"></b></span><button class="btn sec mini" id="salir" type="button" hidden>Salir</button><a class="btn sec mini" id="entrar" href="/login" hidden style="text-decoration:none">Ingresar para pedir</a></div>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab" role="tab" data-v="stock" aria-selected="true">Stock</button>
+    <button class="tab" role="tab" data-v="carrito" hidden id="tabCarrito">Mi pedido<span class="n" id="nCarrito">0</span></button>
+    <button class="tab" role="tab" data-v="pedidos" hidden id="tabPedidos">Pedidos</button>
+    <button class="tab" role="tab" data-v="productos" id="tabProductos" hidden>Productos</button>
+    <button class="tab" role="tab" data-v="usuarios" id="tabUsuarios" hidden>Usuarios</button>
+    <button class="tab" role="tab" data-v="admin" id="tabAdmin" hidden>Administración</button>
+  </nav>
+
+  <div id="vStock">
+  <form id="form" autocomplete="off">
+    <div class="buscador">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" aria-label="Producto a buscar" placeholder="Nombre, código de barras o troquel" enterkeyhint="search" autofocus>
+      <button class="btn" id="buscar" type="submit">Buscar</button>
+    </div>
+    <p class="ayuda">Para varios productos a la vez, separalos con coma.</p>
+    <fieldset class="sitios" id="sitios"><legend>Droguerías</legend></fieldset>
+  </form>
+
+  <section id="resultados" aria-live="polite">
+    <p class="vacio">Escribí un producto y apretá Enter para ver el stock en cada droguería.</p>
+  </section>
+  </div>
+
+  <div id="avisos" role="status" aria-live="polite"></div>
+  <section id="vCarrito" hidden></section>
+  <section id="vPedidos" hidden></section>
+  <section id="vProductos" hidden></section>
+  <section id="vUsuarios" hidden></section>
+  <section id="vAdmin" hidden></section>
+</main>
+
+<script src="/js/comun.js"></script>
+<script src="/js/stock.js"></script>
+<script src="/js/pedido.js"></script>
+<script src="/js/pedidos.js"></script>
+<script src="/js/usuarios.js"></script>
+<script src="/js/administracion.js"></script>
+<script src="/js/productos.js"></script>
+<script src="/js/envivo.js"></script>
+<script src="/js/inicio.js"></script>
+</body>
+</html>

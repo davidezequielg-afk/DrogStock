@@ -1,0 +1,37 @@
+# Uso:   docker compose up -d --build        (primera vez y al actualizar)
+#        docker compose logs -f stock         (ver qué hace)
+#        docker compose stop                  (apagar)
+# Las claves salen del archivo .env (copiá .env.example a .env); no se meten dentro de la imagen.
+services:
+  stock:
+    build: .
+    image: stock-droguerias
+    container_name: stock-droguerias
+    env_file:
+      - path: .env
+        required: false   # sin .env arranca igual (las droguerías aparecen «sin configurar»); copiá .env.example a .env y completalo
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "${PUERTO_WEB:-3000}:3000"
+    volumes:
+      - stock-datos:/app/datos
+    restart: unless-stopped   # el botón «Reiniciar» de la pantalla funciona gracias a esto
+
+  # Opcional: una dirección https pública sin abrir puertos del router (túnel de Cloudflare).
+  #   1) Creá un túnel en https://one.dash.cloudflare.com (Zero Trust → Networks → Tunnels) apuntando a http://stock:3000
+  #   2) Poné el token en .env como CLOUDFLARE_TUNNEL_TOKEN=...
+  #   3) docker compose --profile tunel up -d
+  tunel:
+    profiles: ["tunel"]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - stock
+    restart: unless-stopped
+
+volumes:
+  stock-datos:

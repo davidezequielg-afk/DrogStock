@@ -1,0 +1,12 @@
+Esta carpeta guarda el instalador de Node.js para instalar sin internet (plug and play).
+El archivo .msi no se sube a GitHub por su tamaño: descargalo y dejalo aca.
+
+  Archivo : node-v24.21.0-x64.msi   (31,7 MB, Node.js LTS)
+  Fuente  : https://nodejs.org/dist/v24.21.0/node-v24.21.0-x64.msi
+  SHA-256 : bb0eaee134f9357f22aea915ee793343e627aefc1e66488164bac6915bce2cac
+
+Verificar la descarga (PowerShell):
+  Get-FileHash .\node-v24.21.0-x64.msi -Algorithm SHA256
+
+El resultado debe coincidir exactamente con el SHA-256 de arriba.
+El instalador (setup.exe) usa automaticamente cualquier archivo node-*.msi que haya en esta carpeta.

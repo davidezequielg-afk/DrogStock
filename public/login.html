@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingresar · Stock Droguerías</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f8fafc; --surface: #ffffff; --line: #e2e8f0;
+    --tx: #0f172a; --mut: #64748b;
+    --ac: #4f46e5; --ac-tx: #ffffff; --ac-soft: #ede9fe;
+    --no-bg: #fee2e2; --no-tx: #dc2626;
+    --body: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --shadow: 0 4px 24px -4px rgb(79 70 229 / .15), 0 1px 4px rgb(15 23 42 / .08);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a; --surface: #1e293b; --line: #334155;
+      --tx: #f1f5f9; --mut: #94a3b8;
+      --ac: #818cf8; --ac-tx: #0f172a; --ac-soft: #1e1b4b;
+      --no-bg: #2d0a0a; --no-tx: #f87171;
+      --shadow: 0 4px 24px -4px rgb(129 140 248 / .2), 0 1px 4px rgb(0 0 0 / .4);
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    color: var(--tx);
+    font: 400 1rem/1.5 var(--body);
+    padding: 24px 16px;
+  }
+  .card-wrap {
+    width: min(100%, 400px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .logo {
+    margin-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo svg {
+    filter: drop-shadow(0 4px 12px rgb(79 70 229 / .3));
+  }
+  .logo-name {
+    font: 700 1.125rem var(--body);
+    letter-spacing: -.02em;
+    color: var(--tx);
+  }
+  form {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--ac);
+    border-radius: 20px;
+    padding: 32px 28px;
+    box-shadow: var(--shadow);
+  }
+  h1 {
+    font: 700 1.375rem var(--body);
+    letter-spacing: -.02em;
+    margin: 0 0 6px;
+  }
+  .subtitle {
+    color: var(--mut);
+    font-size: .9375rem;
+    margin: 0 0 24px;
+  }
+  label {
+    display: block;
+    font: 600 .875rem var(--body);
+    color: var(--tx);
+    margin: 16px 0 6px;
+  }
+  label:first-of-type { margin-top: 0 }
+  input {
+    width: 100%;
+    font: 400 1rem var(--body);
+    padding: 11px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--tx);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input:focus-visible {
+    outline: none;
+    border-color: var(--ac);
+    box-shadow: 0 0 0 3px var(--ac-soft);
+  }
+  input::placeholder { color: var(--mut); opacity: 1 }
+  button {
+    width: 100%;
+    margin-top: 24px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--ac);
+    color: var(--ac-tx);
+    font: 600 1rem var(--body);
+    padding: 13px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--ac) 50%, transparent);
+    transition: filter .15s, box-shadow .15s, transform .1s;
+  }
+  button:hover {
+    filter: brightness(1.1);
+    box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--ac) 55%, transparent);
+  }
+  button:active { transform: scale(.98) }
+  button:disabled { opacity: .6; cursor: progress; box-shadow: none }
+  .err {
+    margin-top: 16px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: var(--no-bg);
+    color: var(--no-tx);
+    font-size: .9375rem;
+    border-left: 3px solid var(--no-tx);
+  }
+</style>
+</head>
+<body>
+<div class="card-wrap">
+  <div class="logo">
+    <svg width="52" height="52" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="52" height="52" rx="14" fill="#4f46e5"/>
+      <rect x="10" y="23" width="32" height="6" rx="3" fill="white" transform="rotate(-45 26 26)"/>
+      <rect x="10" y="23" width="32" height="6" rx="3" fill="white" transform="rotate(45 26 26)" opacity="0.5"/>
+    </svg>
+    <span class="logo-name">Stock Droguerías</span>
+  </div>
+  <form id="f">
+    <h1>Bienvenido</h1>
+    <p class="subtitle">Ingresá tus datos para continuar.</p>
+    <label for="u">Usuario</label>
+    <input id="u" autocomplete="username" autocapitalize="none" placeholder="Tu usuario" required autofocus>
+    <label for="c">Contraseña</label>
+    <input id="c" type="password" autocomplete="current-password" placeholder="••••••••" required>
+    <button id="b" type="submit">Ingresar</button>
+    <div id="e" class="err" role="alert" hidden></div>
+  </form>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+$('f').onsubmit = async ev => {
+  ev.preventDefault();
+  $('b').disabled = true; $('e').hidden = true;
+  try {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: $('u').value, clave: $('c').value }) });
+    if (r.ok) return location.replace('/');
+    $('e').textContent = (await r.json()).error || 'No se pudo ingresar.';
+  } catch { $('e').textContent = 'No se pudo conectar con el servidor.'; }
+  $('e').hidden = false; $('b').disabled = false;
+};
+</script>
+</body>
+</html>

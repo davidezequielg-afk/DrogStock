@@ -1,0 +1,18 @@
+# Secretos y datos locales: NUNCA subir
+.env
+datos/
+perfiles/
+debug/
+
+servidor.log
+resultado.csv
+
+# Dependencias y archivos generados
+node_modules/
+
+# Binarios pesados (se descargan; ver instaladores/DESCARGAR.txt)
+instaladores/*.msi
+
+# Herramientas locales
+.claude/
+
