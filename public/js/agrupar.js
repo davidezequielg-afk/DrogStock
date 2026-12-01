@@ -25,9 +25,24 @@ function cifras(n) {
   for (const m of sinTildes(n).replace(/(\d),(\d)/g, '$1$2').matchAll(/(\d+)\s*(%)?/g)) set.add((m[2] ? '%' : '') + m[1].replace(/^0+(?=\d)/, ''));
   return set;
 }
+// Forma farmacéutica (comprimido, jarabe, crema…): si los dos nombres la dicen y NO coincide, son productos distintos aunque tengan
+// la misma marca y los mismos números (el mismo medicamento en comprimidos y en jarabe). «Gotas», «suspensión» y «solución» son la
+// misma familia (líquido), porque cada droguería lo llama distinto.
+const FORMAS = [
+  ['solido', /^(comp|compr|comprimidos?|cp|cps|tab|tabs|tabletas?|caps|cap|capsulas?|grageas?)$/],
+  ['liquido', /^(jbe|jar|jarabe|susp|sus|suspension|sol|solucion|gts|gotas|colirio|oft|oftalmic[oa]|elixir|emu|emulsion|loc|locion)$/],
+  ['semisolido', /^(cr|crema|ung|unguento|pom|pomada|gel|pasta)$/],
+  ['polvo', /^(pvo|polvo|sob|sobres?|granulado)$/],
+  ['inyectable', /^(amp|ampollas?|iny|inyectable|jga|jeringa|vial)$/],
+  ['spray', /^(spray|aerosol|atomizador|aer)$/],
+];
+const formas = n => new Set(palabras(n).flatMap(t => FORMAS.filter(([, re]) => re.test(t)).map(([f]) => f)));
+
 function mismaPresentacion(a, b) {
   const ma = marca(a);
   if (!ma || ma !== marca(b)) return false;
+  const fa = formas(a), fb = formas(b);
+  if (fa.size && fb.size && ![...fa].some(f => fb.has(f))) return false;     // una dice comprimido y la otra jarabe: no son lo mismo
   const x = cifras(a), y = cifras(b);
   if (!x.size || !y.size) return false;
   const dentro = (p, q) => [...p].every(c => q.has(c));

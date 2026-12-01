@@ -14,6 +14,9 @@ import { crearEventos } from './eventos.js';
 import { faltantesDeConfiguracion } from '../../dominio/resultado.js';
 import { crearManejador } from './rutas.js';
 import { crearPermisos } from '../../aplicacion/permisos.js';
+import { iniciarRespaldos } from '../../infraestructura/almacen/respaldos.js';
+import path from 'node:path';
+import { RAIZ } from '../../config/entorno.js';
 
 // Primer arranque: sin usuarios nadie podría entrar, así que se crea el administrador inicial.
 // Usa ADMIN_USUARIO / ADMIN_CLAVE del .env; si no hay clave, genera una al azar y la muestra UNA vez en la consola.
@@ -32,6 +35,7 @@ export async function iniciarServidor() {
 
   const usuarios = crearUsuarios(coleccionJson('usuarios'));
   await crearAdministradorInicial(usuarios);
+  iniciarRespaldos({ dirDatos: path.join(RAIZ, 'datos') });   // copia diaria de usuarios, permisos, lista de faltas y productos
   const permisos = crearPermisos(coleccionJson('permisos'));
   const eventos = crearEventos({ vigente: u => usuarios.obtener(u) });
   // Apagar y reiniciar desde la pantalla (solo admin). Al reiniciar se libera el puerto y se lanza un proceso nuevo con el mismo comando.

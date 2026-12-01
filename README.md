@@ -29,7 +29,7 @@ La ventana solo vuelve a abrirse si el token de renovación deja de servir (venc
 
 - Busca por **nombre** o por **código** (códigos de barras, troquel o código de droguería: cualquier número de 5 o más dígitos).
 - Varios productos a la vez (separados por coma), consultados en paralelo.
-- Muestra cada producto en **una línea**, con un recuadro de color por droguería. El mismo producto escrito distinto en cada droguería (por ejemplo «LOTEMAX GTS X 5 ML», «LOTEMAX 05% SUS OFT X 5ML» y «LOTEMAX 0,5% 5 ML SUSP») se junta en una sola línea: se compara la marca y los números (volumen, dosis, porcentaje); en la línea se muestra un solo nombre. Presentaciones distintas (120 ml / 250 ml) no se juntan (Suizo, Del Sud y, al final, Asoprofarma). Etiquetas iguales en todas: **Disponible / Poco stock / Sin stock** (Suizo informa Si / Pocos / No y se traduce), y un filtro "Solo con stock".
+- Muestra cada producto en **una línea**, con un recuadro de color por droguería. El mismo producto escrito distinto en cada droguería (por ejemplo «LOTEMAX GTS X 5 ML», «LOTEMAX 05% SUS OFT X 5ML» y «LOTEMAX 0,5% 5 ML SUSP») se junta en una sola línea: se compara la marca y los números (volumen, dosis, porcentaje); en la línea se muestra un solo nombre (al pasar el mouse sobre un estado se ve cómo lo llama esa droguería y su código de barras). Presentaciones distintas (120 ml / 250 ml) no se juntan (Suizo, Del Sud y, al final, Asoprofarma). Etiquetas iguales en todas: **Disponible / Poco stock / Sin stock** (Suizo informa Si / Pocos / No y se traduce), y un filtro "Solo con stock".
 - Búsquedas rápidas: reutiliza la sesión iniciada en el portal (entre 0,05 y 1,2 s por búsqueda); el servidor arranca en ~2 s sin abrir ninguna ventana.
 - Funciona en red: un servidor, varias PCs usándolo desde el navegador, con clave de acceso opcional.
 - También disponible por consola, con exportación a CSV.
@@ -154,6 +154,13 @@ Pestaña **Productos**: una lista con el **código de barras**, el nombre y el *
 - Hasta 20.000 productos.
 - **Catálogo de Del Sud en tu propia PC** (descarga única): **Descargar catálogo de Del Sud** recorre con la API oficial los códigos de material (de 100.000 a 400.000, ~10 minutos, con pausas) y guarda nombre y estado (`datos/catalogo-delsud.json`). También se puede **Descargar JSON** y **Importar JSON** (llevarlo a otra PC o restaurarlo).
 - **Catálogo de Asoprofarma**: **Cargar catálogo de Asoprofarma** descarga su catálogo completo (~27.000 productos con código de barras; requiere Asoprofarma con sesión iniciada) y sirve para buscar por nombre en Del Sud.
+
+## Verificación por código de barras y otras protecciones
+
+- **Verificación por código de barras:** en una búsqueda por nombre, Asoprofarma informa el código de barras de cada producto. Con esos códigos el programa consulta a **Suizo y Del Sud por código**: así se sabe con certeza cuál es ese mismo producto en cada una y no se confunde con otro parecido. Lo que no se puede verificar (por ejemplo, si Asoprofarma no tiene sesión) se junta por parecido de nombre y forma farmacéutica (comprimido, jarabe, crema…: si no coincide, no se junta).
+- **Más resultados:** cada droguería muestra hasta 30 por búsqueda; si llegó al tope, avisa «Muestra solo los primeros 30: escribí más letras». Buscando por las primeras letras, Suizo trae primero lo que empieza con lo escrito.
+- **Lista de faltas:** un archivo puede tener hasta 1500 productos (se consultan por tandas). Si una droguería no se pudo consultar (por ejemplo Asoprofarma sin sesión), el producto queda en **«No se pudo confirmar»** y no en «No hay en ninguna droguería»; se indica cuándo se consultó el stock por última vez (en rojo si pasó más de un día).
+- **Respaldo diario:** el servidor copia usuarios, permisos, lista de faltas, productos e historial de sesiones a `datos/respaldos/AAAA-MM-DD/` (al arrancar y cada 6 horas; se conservan los últimos 7 días). No se copian las sesiones de las droguerías.
 
 ## Uso
 

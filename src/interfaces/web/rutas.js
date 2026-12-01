@@ -18,7 +18,7 @@ import { crearCatalogoDds } from '../../aplicacion/catalogo-dds.js';
 import { crearEventos } from './eventos.js';
 import { crearVigilanteDeCodigo } from './actualizacion.js';
 import { leerArchivo, drogueriaDeArchivo } from '../../dominio/importacion.js';
-import { buscarEnTodas } from '../../aplicacion/faltas.js';
+import { buscarEnTodasPorTandas } from '../../aplicacion/faltas.js';
 import { coleccionJson } from '../../infraestructura/almacen/coleccion.js';
 import { autorizado, crearSesiones, crearLimite, tokenDe, cookieSesion, cookieBorrada, mismoOrigen } from './auth.js';
 
@@ -270,7 +270,7 @@ export function crearManejador({
           const origen = sitios().find(s => s.id === id);
           if (!origen) throw new Error(`No sé de qué droguería es el archivo «${String(nombre ?? '').slice(0, 60)}». Elegila en la lista (pedsec = Suizo, DDS.txt = Del Sud, pedido.txt = Asoprofarma).`);
           const { items, errores, lineas } = leerArchivo(origen.id, Buffer.from(archivo, 'base64'));
-          const encontrados = await buscarEnTodas(items, sitios(), consultar);
+          const encontrados = await buscarEnTodasPorTandas(items, sitios(), consultar);
           registrarSiEstan(encontrados.flatMap(p => [{ ean: p.ean, nombre: p.nombre }, ...p.droguerias.filter(d => d.encontrado).map(d => ({ ean: p.ean, nombre: p.nombre, drogueria: d.id, estado: d.estado, nombrePortal: d.nombrePortal }))]));
           const r = listaFaltas.agregar(encontrados, { origen: { id: origen.id, nombre: origen.nombre }, por: yo.usuario, archivo: String(nombre ?? '').slice(0, 80) });
           eventos.publicar({ tipo: 'productos' });
@@ -282,9 +282,7 @@ export function crearManejador({
         return intentar(res, async () => {
           const guardados = listaFaltas.listar();
           const todas = sitios();
-          const unicos = [...new Map(guardados.map(g => [g.ean, g])).values()];
-          const encontrados = [];
-          for (let i = 0; i < unicos.length; i += 100) encontrados.push(...await buscarEnTodas(unicos.slice(i, i + 100).map(g => ({ ean: g.ean, nombre: g.nombre, cantidad: g.cantidad })), todas, consultar));
+          const encontrados = await buscarEnTodasPorTandas(guardados.map(g => ({ ean: g.ean, nombre: g.nombre, cantidad: g.cantidad })), todas, consultar);
           const r = guardados.length ? listaFaltas.actualizar(encontrados) : { resueltos: 0, conStockEnOtra: 0 };
           return json(res, 200, { ...r, ...vista() });
         });

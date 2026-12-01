@@ -31,7 +31,9 @@ function seccionFaltas(titulo, ayuda, items, droguerias) {
 
 function dibujarFaltas(droguerias, items, mensaje) {
   const vista = $('vFaltas');
-  const conStock = items.filter(i => i.hayStock), sinStock = items.filter(i => !i.hayStock);
+  const conStock = items.filter(i => i.hayStock), sinConfirmar = items.filter(i => i.sinConfirmar), sinStock = items.filter(i => !i.hayStock && !i.sinConfirmar);
+  const masVieja = items.map(i => i.actualizado).filter(Boolean).sort()[0];
+  const horas = masVieja ? (Date.now() - new Date(masVieja).getTime()) / 3600e3 : 0;
   const r = resumenImportacion;
   const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
   vista.innerHTML =
@@ -42,9 +44,11 @@ function dibujarFaltas(droguerias, items, mensaje) {
         <select class="campo" id="faltasOrigen" aria-label="Droguería del archivo"><option value="">Automático (por el nombre)</option>${droguerias.map(d => `<option value="${esc(d.id)}" ${origenElegido === d.id ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}</select></label>
       <input type="file" id="faltasArchivo" accept=".txt,.TXT,.csv,text/plain,*/*" hidden>
       <button class="btn" type="button" id="faltasElegir">Importar archivo de faltas…</button></div></div>` +
-    (r ? `<p class="msg" style="margin:0 0 12px">✓ <b>${esc(r.archivo)}</b> (${esc(r.drogueria)}): ${plural(r.enArchivo, 'producto', 'productos')} en el archivo · <b>${r.conStockEnOrigen}</b> ya ${r.conStockEnOrigen === 1 ? 'tiene' : 'tienen'} stock en ${esc(r.drogueria)} (no ${r.conStockEnOrigen === 1 ? 'se agrega' : 'se agregan'}) · <b>${r.nuevos}</b> ${r.nuevos === 1 ? 'agregado' : 'agregados'} (${r.nuevosConStockEnOtra} con stock en otra droguería, ${r.nuevosSinStock} en ninguna) · ${r.yaEstaban} ${r.yaEstaban === 1 ? 'ya estaba (omitido)' : 'ya estaban (omitidos)'}${r.totalErrores ? ` · <b>${plural(r.totalErrores, 'línea', 'líneas')} con error</b> (no se consultan)` : ''}</p>` : '') +
+    (r ? `<p class="msg" style="margin:0 0 12px">✓ <b>${esc(r.archivo)}</b> (${esc(r.drogueria)}): ${plural(r.enArchivo, 'producto', 'productos')} en el archivo · <b>${r.conStockEnOrigen}</b> ya ${r.conStockEnOrigen === 1 ? 'tiene' : 'tienen'} stock en ${esc(r.drogueria)} (no ${r.conStockEnOrigen === 1 ? 'se agrega' : 'se agregan'}) · <b>${r.nuevos}</b> ${r.nuevos === 1 ? 'agregado' : 'agregados'} (${r.nuevosConStockEnOtra} con stock en otra droguería, ${r.nuevosSinStock} en ninguna${r.nuevosSinConfirmar ? `, ${r.nuevosSinConfirmar} sin poder confirmar` : ''}) · ${r.yaEstaban} ${r.yaEstaban === 1 ? 'ya estaba (omitido)' : 'ya estaban (omitidos)'}${r.totalErrores ? ` · <b>${plural(r.totalErrores, 'línea', 'líneas')} con error</b> (no se consultan)` : ''}</p>` : '') +
     seccionFaltas('Hay stock en otra droguería', 'Faltan en la droguería del archivo, pero otra sí los tiene (mirá en cuál: verde o amarillo). Quitalos de la lista cuando ya los resolviste.', conStock, droguerias) +
+    (sinConfirmar.length ? seccionFaltas('No se pudo confirmar', 'Alguna droguería no se pudo consultar (por ejemplo Asoprofarma sin sesión), así que no se puede asegurar que no hay en ninguna. Tocá «Volver a consultar el stock» cuando esté disponible.', sinConfirmar, droguerias) : '') +
     seccionFaltas('No hay en ninguna droguería', 'Ninguna droguería tiene stock (todo en rojo).', sinStock, droguerias) +
+    (items.length && masVieja ? `<p class="ayuda" style="margin:8px 0 0${horas >= 24 ? ';color:var(--no-tx,#dc2626);font-weight:600' : ''}">Stock consultado por última vez: ${esc(fecha(masVieja))}${horas >= 24 ? ' — es de hace más de un día, tocá «Volver a consultar el stock»' : ''}.</p>` : '') +
     (items.length ? '<div class="acciones"><button class="btn sec mini" type="button" id="faltasActualizar">Volver a consultar el stock</button><button class="btn sec mini" type="button" id="faltasVaciar">Vaciar la lista</button></div>' : '<p class="vacio">Todavía no hay productos. Importá un archivo para empezar.</p>');
 
   $('faltasOrigen').onchange = () => { origenElegido = $('faltasOrigen').value; };
@@ -59,7 +63,7 @@ function dibujarFaltas(droguerias, items, mensaje) {
       let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
       $('faltasElegir').disabled = true; $('faltasElegir').textContent = 'Consultando las droguerías…';
       const res = await api('/api/faltas/importar', { archivo: btoa(bin), nombre: f.name, ...(origenElegido && { drogueria: origenElegido }) });
-      resumenImportacion = { archivo: f.name, drogueria: res.drogueria.nombre, enArchivo: res.enArchivo, nuevos: res.nuevos, yaEstaban: res.yaEstaban, conStockEnOrigen: res.conStockEnOrigen, nuevosConStockEnOtra: res.nuevosConStockEnOtra, nuevosSinStock: res.nuevosSinStock, totalErrores: res.totalErrores };
+      resumenImportacion = { archivo: f.name, drogueria: res.drogueria.nombre, enArchivo: res.enArchivo, nuevos: res.nuevos, yaEstaban: res.yaEstaban, conStockEnOrigen: res.conStockEnOrigen, nuevosConStockEnOtra: res.nuevosConStockEnOtra, nuevosSinStock: res.nuevosSinStock, nuevosSinConfirmar: res.nuevosSinConfirmar, totalErrores: res.totalErrores };
       dibujarFaltas(res.droguerias, res.items);
     } catch (e) { pintarFaltas({ texto: e.message, err: true }).catch(() => {}); }
   };

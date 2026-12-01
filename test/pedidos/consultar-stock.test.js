@@ -82,6 +82,45 @@ test('nombre sin coincidencias en el catálogo local: cae al camino de siempre (
   const d = limitada('Del Sud', { 7793742004377: ['AVENO 250 ML EMUL', 'Disponible'] });
   d.sitio.http.buscarCodigos = async () => { lotes++; return []; };
   const filas = await consultarTodos([d.sitio, a], ['aveno'], { indice: () => [] });
-  assert.equal(lotes, 0);
+  assert.equal(lotes, 0);       // el índice local no se usó; (la verificación por código usa el camino de los códigos, no el lote del índice)
   assert.deepEqual(filas.filter(f => f.drogueria === 'Del Sud').map(f => f.nombre), ['AVENO 250 ML EMUL']);
+});
+
+test('si una droguería llega al máximo de resultados se avisa que puede haber más (y no se avisa si no llegó)', async () => {
+  const { MAX_RESULTADOS } = await import('../../src/dominio/resultado.js');
+  const sitio = n => ({ id: 'x', nombre: 'X', url: 'u', user: 'u', pass: 'p', http: { login: async () => ({}), buscar: async () => Array.from({ length: n }, (_, i) => ({ nombre: 'P' + i, stock: 'Disponible' })) } });
+  const lleno = await consultarTodos([sitio(MAX_RESULTADOS)], ['lot']);
+  assert.equal(lleno.filter(f => f.nombre === '-' && /primeros 30/.test(f.stock)).length, 1);
+  const pocos = await consultarTodos([sitio(5)], ['lot']);
+  assert.equal(pocos.some(f => f.nombre === '-'), false);
+  const porCodigo = await consultarTodos([sitio(MAX_RESULTADOS)], ['7796285286644']);
+  assert.equal(porCodigo.some(f => f.nombre === '-'), false);       // por código no hay «más resultados»
+});
+
+test('verificación por código de barras: lo que Asoprofarma informa con su código se confirma en las demás droguerías por CÓDIGO', async () => {
+  const consultas = [];
+  // Asoprofarma informa el código de cada producto; Suizo no (por nombre) pero sí encuentra un producto por código.
+  const asopro = { id: 'asoprofarma', nombre: 'Asoprofarma', url: 'u', user: 'u', pass: 'p', http: { login: async () => ({}), buscar: async (_s, q) => (consultas.push(['asopro', q]), [{ nombre: 'LOTEMAX GTS X 5 ML', stock: 'Disponible', ean: '7790000000011' }, { nombre: 'LOTEMAX UNGUENTO 3,5 G', stock: 'Sin stock', ean: '7790000000028' }]) } };
+  const suizo = { id: 'suizo', nombre: 'Suizo', url: 'u', user: 'u', pass: 'p', http: { login: async () => ({}), buscar: async (_s, q) => {
+    consultas.push(['suizo', q]);
+    if (q === '7790000000011') return [{ nombre: 'LOTEMAX 05% SUS OFT X 5ML', stock: 'Disponible' }];       // el mismo producto, confirmado por código
+    if (q === '7790000000028') return [];                                                                  // Suizo no tiene el ungüento
+    return [{ nombre: 'LOTEMAX 05% SUS OFT X 5ML', stock: 'Disponible' }, { nombre: 'LOTEMAX 05% UNG X 3,5 GR', stock: 'Poco stock' }];   // por nombre
+  } } };
+  const filas = await consultarTodos([suizo, asopro], ['lotemax']);
+  assert.ok(consultas.some(([s, q]) => s === 'suizo' && q === '7790000000011'));                          // se verificó por código
+  assert.ok(!consultas.some(([s, q]) => s === 'asopro' && /^\d{13}$/.test(q)));                             // Asoprofarma no se vuelve a preguntar por lo que ella misma informó
+  const verificada = filas.filter(f => f.drogueria === 'Suizo' && /SUS OFT/.test(f.nombre));
+  assert.equal(verificada.length, 1);                                                                       // sin repetir el hallado por nombre
+  assert.equal(verificada[0].ean, '7790000000011');                                                        // y ahora con su código de barras
+  assert.ok(filas.some(f => f.drogueria === 'Suizo' && /UNG/.test(f.nombre) && !f.ean));                    // lo que no se pudo verificar queda como estaba
+});
+
+test('verificación por código: una droguería que falló no se vuelve a consultar y sin códigos no se hace nada extra', async () => {
+  let llamadas = 0;
+  const rota = { id: 'r', nombre: 'Rota', url: 'u', user: 'u', pass: 'p', http: { login: async () => { llamadas++; throw new Error('sin sesión'); }, buscar: async () => [] } };
+  const sinCodigo = { id: 's', nombre: 'S', url: 'u', user: 'u', pass: 'p', http: { login: async () => ({}), buscar: async () => [{ nombre: 'X 5 ML', stock: 'Disponible' }] } };
+  const filas = await consultarTodos([rota, sinCodigo], ['x']);
+  assert.equal(filas.filter(f => f.drogueria === 'S').length, 1);
+  assert.ok(llamadas <= 2);                                                                                  // el intento normal (con su reintento), no uno por código
 });

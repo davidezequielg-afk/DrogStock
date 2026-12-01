@@ -52,3 +52,15 @@ async function consultarSitio(sitio, eans, consultar) {
   for (const e of eans) if (!mapa.has(e)) mapa.set(e, { estado: SIN_RESULTADO, clase: 'neu', encontrado: false });
   return mapa;
 }
+
+// Una lista larga se consulta por tandas (buscarEnTodas admite MAX_CONSULTA por vez), de a una para no saturar los portales.
+// Los códigos repetidos se suman antes de partir. Tope: MAX_LISTA productos por archivo.
+export const MAX_LISTA = 1500;
+export async function buscarEnTodasPorTandas(items, sitios, consultar, tanda = MAX_CONSULTA) {
+  const unicos = [...new Map(items.map(i => [i.ean, { ...i }])).values()];
+  for (const u of unicos) if (items.length !== unicos.length) u.cantidad = Math.min(999, items.filter(i => i.ean === u.ean).reduce((a, i) => a + i.cantidad, 0));
+  if (unicos.length > MAX_LISTA) throw new Error(`El archivo tiene ${unicos.length} productos; se pueden consultar hasta ${MAX_LISTA} por archivo. Partilo en dos.`);
+  const out = [];
+  for (let i = 0; i < unicos.length; i += tanda) out.push(...await buscarEnTodas(unicos.slice(i, i + tanda), sitios, consultar));
+  return out;
+}

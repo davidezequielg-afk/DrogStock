@@ -35,6 +35,10 @@ test('presentaciones DISTINTAS no se juntan', () => {
   assert.equal(mismaPresentacion('LOTEMAX 0,5% 5 ML', 'LOTEMAX 1% 5 ML'), false);                  // 0,5% no es 1%
   assert.equal(mismaPresentacion('LOTEMAX 0,5% 5 ML', 'LOTRIAL 0,5% 5 ML'), false);                // otra marca
   assert.equal(mismaPresentacion('KIT LACTULON', 'LACTULON JBE X 120'), false);                    // sin números en uno: no se adivina
+  // misma marca y mismos números pero distinta forma farmacéutica: son productos distintos
+  assert.equal(mismaPresentacion('FOSTRAL 5 MG X 30 COMP', 'FOSTRAL 5 MG X 30 JBE'), false);
+  assert.equal(mismaPresentacion('LOTEMAX 0,5% 3,5 GR UNG', 'LOTEMAX 0,5% 3,5 ML SUSP'), false);
+  assert.equal(mismaPresentacion('LOTEMAX GTS X 5 ML', 'LOTEMAX 0,5% 5 ML SUSP'), true);              // gotas y suspensión: la misma familia (líquido)
   const g = agruparProductos([f('Suizo', 'LACTULON JBE X 120 ML'), f('Del Sud', 'LACTULON JBE X 250 ML'), f('Suizo', 'LACTULON JBE X 250 ML')]);
   assert.deepEqual(lineas(g), [['Suizo:LACTULON JBE X 120 ML'], ['Del Sud:LACTULON JBE X 250 ML', 'Suizo:LACTULON JBE X 250 ML']]);
 });

@@ -86,14 +86,14 @@ test('lista de faltas guardada: si tiene stock en la droguería DEL ARCHIVO no e
   const lista = crearListaFaltas(memoria());
   // Archivo de Suizo: Aderm. hay en Suizo (no está en falta); Actron NO hay en Suizo pero sí en Asoprofarma; «Nadie» no lo tiene nadie
   let r = lista.agregar(await buscarEnTodas([ITEMS[0], ITEMS[1], ITEMS[2]], SITIOS, consultar), { origen: SUIZO, por: 'jefe', archivo: 'pedsec' });
-  assert.deepEqual(r, { nuevos: 2, yaEstaban: 0, conStockEnOrigen: 1, nuevosConStockEnOtra: 1, nuevosSinStock: 1 });
+  assert.deepEqual(r, { nuevos: 2, yaEstaban: 0, conStockEnOrigen: 1, nuevosConStockEnOtra: 1, nuevosSinStock: 1, nuevosSinConfirmar: 0 });
   assert.deepEqual(lista.listar().map(i => [i.nombre, i.origen, i.hayStock]), [['ACTRON PED 4%', 'suizo', true], ['NO LO TIENE NADIE', 'suizo', false]]);
   // El mismo archivo otra vez: todo omitido
   r = lista.agregar(await buscarEnTodas([ITEMS[1], ITEMS[2]], SITIOS, consultar), { origen: SUIZO, por: 'jefe', archivo: 'pedsec' });
-  assert.deepEqual(r, { nuevos: 0, yaEstaban: 2, conStockEnOrigen: 0, nuevosConStockEnOtra: 0, nuevosSinStock: 0 });
+  assert.deepEqual(r, { nuevos: 0, yaEstaban: 2, conStockEnOrigen: 0, nuevosConStockEnOtra: 0, nuevosSinStock: 0, nuevosSinConfirmar: 0 });
   // Archivo de Del Sud: la Adermicina (poco stock en Del Sud) no entra; Actron YA ESTÁ en la lista (vino del archivo de Suizo) → se omite
   r = lista.agregar(await buscarEnTodas([ITEMS[0], ITEMS[1]], SITIOS, consultar), { origen: DELSUD, por: 'jefe', archivo: 'DDS.txt' });
-  assert.deepEqual(r, { nuevos: 0, yaEstaban: 1, conStockEnOrigen: 1, nuevosConStockEnOtra: 0, nuevosSinStock: 0 });
+  assert.deepEqual(r, { nuevos: 0, yaEstaban: 1, conStockEnOrigen: 1, nuevosConStockEnOtra: 0, nuevosSinStock: 0, nuevosSinConfirmar: 0 });
   assert.equal(lista.listar().length, 2);                                                    // no se repite por más que sea de otra droguería
   // Volver a consultar: aparece stock de «Nadie» en SUIZO → ya no está en falta y sale
   CATALOGO.Suizo['7790000000001'] = ['NADIE', 'Disponible'];
@@ -156,4 +156,28 @@ test('HTTP: lista de faltas — el archivo es de una droguería (por su nombre o
     assert.equal((await pedir('/api/faltas/quitar', { cookie: enc, cuerpo: { ean: '7790000000001' } })).body.items.length, 1);
     assert.equal((await pedir('/api/faltas/vaciar', { cookie: enc, cuerpo: {} })).body.items.length, 0);
   } finally { srv.close(); }
+});
+
+test('buscarEnTodasPorTandas: un archivo de más de 150 productos se consulta por tandas (antes daba error) y respeta el tope', async () => {
+  const { buscarEnTodasPorTandas, MAX_LISTA } = await import('../../src/aplicacion/faltas.js');
+  const items = Array.from({ length: 400 }, (_, i) => ({ ean: String(7790000000000 + i), nombre: 'P' + i, cantidad: 1 }));
+  items.push({ ...items[0], cantidad: 4 });                                      // repetido: se suma
+  const tandas = [];
+  const r = await buscarEnTodasPorTandas(items, [SITIOS[0]], async (sitios, qs) => { tandas.push(qs.length); return consultar(sitios, qs); });
+  assert.equal(r.length, 400);
+  assert.equal(r[0].cantidad, 5);
+  assert.ok(tandas.every(n => n <= 150));
+  const demasiados = Array.from({ length: MAX_LISTA + 1 }, (_, i) => ({ ean: String(7790000000000 + i), nombre: 'P' + i, cantidad: 1 }));
+  await assert.rejects(buscarEnTodasPorTandas(demasiados, SITIOS, consultar), /hasta 1500/);
+});
+
+test('lista de faltas: si una droguería no se pudo consultar, el producto queda «sin confirmar» (no «no hay en ninguna»)', async () => {
+  const lista = crearListaFaltas(memoria());
+  const sinAsopro = async (sitios, qs) => sitios.flatMap(s => s.nombre === 'Asoprofarma' ? qs.map(q => ({ drogueria: s.nombre, consulta: q, nombre: '-', stock: 'error: Sesión de Asoprofarma no iniciada' })) : consultar([s], qs));
+  const r = lista.agregar(await buscarEnTodas([ITEMS[2]], SITIOS, sinAsopro), { origen: SUIZO, archivo: 'pedsec' });
+  assert.equal(r.nuevosSinConfirmar, 1); assert.equal(r.nuevosSinStock, 0);
+  assert.deepEqual(lista.listar().map(i => [i.hayStock, i.sinConfirmar]), [[false, true]]);
+  // ya con la droguería disponible, se confirma
+  lista.actualizar(await buscarEnTodas([ITEMS[2]], SITIOS, consultar));
+  assert.deepEqual(lista.listar().map(i => [i.hayStock, i.sinConfirmar]), [[false, false]]);
 });

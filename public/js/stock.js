@@ -47,7 +47,7 @@ function pintar() {
     const celda = (g, d) => {
       const f = g.celdas[d];
       if (!f) return caidas.has(d) ? '<span class="chip neu">Sin datos</span>' : '<span class="f-nada">—</span>';
-      return `<span class="chip ${estado(f.stock)}">${esc(f.stock)}</span>`;
+      return `<span class="chip ${estado(f.stock)}" title="${esc(d)}: ${esc(f.nombre)}${f.ean ? ` · código ${esc(f.ean)}` : ''}">${esc(f.stock)}</span>`;   // al pasar el mouse se ve cómo lo llama esa droguería y su código de barras
     };
     const fila = g => {
       const mios = drogs.map(d => g.celdas[d]).filter(Boolean);

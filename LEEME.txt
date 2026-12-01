@@ -63,6 +63,13 @@ USUARIOS Y PERMISOS
   - Si el administrador no se creo con el instalador, se crea al primer arranque con ADMIN_USUARIO /
     ADMIN_CLAVE del .env; si no hay clave se genera una de 4 numeros y queda en servidor.log.
 
+RESPALDO Y VERIFICACION
+  - Una vez por dia (y al arrancar) el servidor copia usuarios, permisos, lista de faltas y productos a datos\respaldos\
+    (se guardan los ultimos 7 dias). Si se rompe algo, se pueden copiar de ahi a datos\.
+  - Buscando por nombre, el programa confirma cada producto por CODIGO DE BARRAS en Suizo y Del Sud (los codigos los informa
+    Asoprofarma). Si Asoprofarma no tiene sesion, se junta por parecido de nombre.
+  - Cada drogueria muestra hasta 30 resultados: si llega al tope avisa, y conviene escribir mas letras.
+
 IMPORTANTE
   - NO compartir la carpeta del programa en la red: el .env tiene las claves de las droguerias.
   - Opcional: una ACCESO_CLAVE exige una clave compartida para abrir la pagina (incluso para ver el stock).

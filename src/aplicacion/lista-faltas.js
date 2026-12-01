@@ -4,6 +4,8 @@
 // en ninguna. Un producto que ya está NO se repite aunque venga de otra droguería (se omite), así la lista se va completando con cada archivo.
 const hay = e => e?.clase === 'ok' || e?.clase === 'low';
 export const tieneStockEn = (estados, ids) => ids.some(id => hay(estados?.[id]));
+// Alguna droguería no se pudo consultar (sin sesión, caída…): no se puede afirmar que no hay en ninguna.
+export const hayError = estados => Object.values(estados ?? {}).some(e => e?.error);
 
 const estadosDe = p => Object.fromEntries(p.droguerias.map(d => [d.id, {
   nombre: d.nombre, estado: d.estado, clase: d.clase, encontrado: Boolean(d.encontrado),
@@ -14,17 +16,17 @@ export function crearListaFaltas(almacen, { reloj = () => new Date() } = {}) {
   const leer = () => almacen.leer() ?? { items: [] };
   const otras = it => Object.keys(it.estados).filter(id => id !== it.origen);
   // hayStock = alguna droguería DISTINTA de la de origen lo tiene
-  const conMarca = it => ({ ...it, hayStock: tieneStockEn(it.estados, otras(it)) });
+  const conMarca = it => { const hayStock = tieneStockEn(it.estados, otras(it)); return { ...it, hayStock, sinConfirmar: !hayStock && hayError(it.estados) }; };
 
   return {
     listar: () => leer().items.map(conMarca),
 
     // encontrados: lo que devuelve buscarEnTodas() sobre el archivo. origen: { id, nombre } de la droguería del archivo.
-    // Devuelve { nuevos, yaEstaban, conStockEnOrigen, nuevosConStockEnOtra, nuevosSinStock }.
+    // Devuelve { nuevos, yaEstaban, conStockEnOrigen, nuevosConStockEnOtra, nuevosSinStock, nuevosSinConfirmar }.
     agregar(encontrados, { origen, por = '', archivo = '' } = {}) {
       const d = leer();
       const ya = new Set(d.items.map(i => i.ean));
-      const r = { nuevos: 0, yaEstaban: 0, conStockEnOrigen: 0, nuevosConStockEnOtra: 0, nuevosSinStock: 0 };
+      const r = { nuevos: 0, yaEstaban: 0, conStockEnOrigen: 0, nuevosConStockEnOtra: 0, nuevosSinStock: 0, nuevosSinConfirmar: 0 };
       for (const p of encontrados) {
         const estados = estadosDe(p);
         if (hay(estados[origen.id])) { r.conStockEnOrigen++; continue; }       // tiene stock donde se compra: no está en falta
@@ -32,7 +34,9 @@ export function crearListaFaltas(almacen, { reloj = () => new Date() } = {}) {
         const ahora = reloj().toISOString();
         d.items.push({ ean: p.ean, nombre: p.nombre, cantidad: p.cantidad, origen: origen.id, origenNombre: origen.nombre, agregado: ahora, por, archivo, estados, actualizado: ahora });
         ya.add(p.ean); r.nuevos++;
-        if (tieneStockEn(estados, Object.keys(estados).filter(id => id !== origen.id))) r.nuevosConStockEnOtra++; else r.nuevosSinStock++;
+        if (tieneStockEn(estados, Object.keys(estados).filter(id => id !== origen.id))) r.nuevosConStockEnOtra++;
+        else if (hayError(estados)) r.nuevosSinConfirmar++;
+        else r.nuevosSinStock++;
       }
       almacen.guardar(d);
       return r;
