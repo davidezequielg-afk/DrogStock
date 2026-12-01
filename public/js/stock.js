@@ -24,6 +24,9 @@ function estado(t) {
   return 'neu';
 }
 
+// Para comparar sin tildes ni mayúsculas.
+const sinTildes = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
 function pintar() {
   const soloStock = $('solo')?.checked ?? false;
   const productos = filas.filter(f => f.nombre !== '-');
@@ -40,14 +43,19 @@ function pintar() {
 
   let html = `<div class="barra"><div class="resumen"><b>${productos.length}</b> productos · <b>${conStock}</b> con stock${msConsulta != null ? ` · ${(msConsulta / 1000).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s` : ''}</div>
     <label class="switch"><input type="checkbox" id="solo" ${soloStock ? 'checked' : ''}> Solo con stock</label></div><div class="cols">`;
-  for (const [drogueria, porConsulta] of porDrogueria) {
+  // Droguerías en el orden de la lista (Asoprofarma al final), no en el orden en que respondieron.
+  const lugar = n => { const i = SITIOS.findIndex(x => x.nombre === n); return i < 0 ? 99 : i; };
+  for (const [drogueria, porConsulta] of [...porDrogueria].sort((a, b) => lugar(a[0]) - lugar(b[0]))) {
     const suyas = [...porConsulta.values()].flat();
     const prods = suyas.filter(f => f.nombre !== '-');
     const hay = prods.filter(f => estado(f.stock) !== 'no').length;
     const resumenDrog = prods.length ? `${prods.length} productos · ${hay} con stock` : '';
     let bloques = '';
     for (const [consulta, items] of porConsulta) {
-      const visibles = items.filter(f => !soloStock || f.nombre === '-' || estado(f.stock) !== 'no');
+      // Primero los productos cuyo nombre EMPIEZA con lo que se escribió; el resto, después, en su orden de siempre.
+      const q = consulta === '*' ? '' : sinTildes(consulta);
+      const rango = f => f.nombre === '-' ? 0 : q && sinTildes(f.nombre).startsWith(q) ? 1 : 2;
+      const visibles = items.filter(f => !soloStock || f.nombre === '-' || estado(f.stock) !== 'no').sort((a, b) => rango(a) - rango(b));
       let i = 0;
       const filasHtml = visibles.map(f => {
         if (f.nombre === '-') {

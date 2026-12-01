@@ -15,4 +15,5 @@ import { suizo } from './suizo.js';
 import { asoprofarma } from './asoprofarma.js';
 import { delsud } from './delsud.js';
 
-export const PORTALES = [suizo, asoprofarma, delsud];
+// El orden es el de la pantalla: Asoprofarma va última porque depende de una sesión manual y suele ser la más lenta.
+export const PORTALES = [suizo, delsud, asoprofarma];
