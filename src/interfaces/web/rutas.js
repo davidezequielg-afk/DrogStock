@@ -441,7 +441,6 @@ export function crearManejador({
       if (!esAdmin) return soloAdmin();
       if (!sistema) return json(res, 400, { error: 'Esta función no está disponible en este modo de arranque.' });
       const apagar = url.endsWith('/apagar');
-      if (apagar && sistema.apagarNoDisponible) return json(res, 400, { error: sistema.apagarNoDisponible });
       console.log(`[sistema] ${apagar ? 'Apagado' : 'Reinicio'} pedido por ${yo.usuario}`);
       json(res, 200, { ok: true, accion: apagar ? 'apagar' : 'reiniciar' });
       res.on('finish', () => setTimeout(() => (apagar ? sistema.apagar() : sistema.reiniciar()), 300));

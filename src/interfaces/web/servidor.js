@@ -44,20 +44,15 @@ export async function iniciarServidor() {
   // Apagar y reiniciar desde la pantalla (solo admin). Al reiniciar se libera el puerto y se lanza un proceso nuevo con el mismo comando.
   let servidor;
   const cerrar = alTerminar => { servidor.close(alTerminar); servidor.closeAllConnections?.(); setTimeout(alTerminar, 3000).unref(); };
-  const enDocker = Boolean(process.env.EN_DOCKER);
-  const sistema = enDocker
-    // Dentro de Docker el contenedor ES el proceso: al salir, Docker lo vuelve a levantar (restart: unless-stopped).
-    // Apagarlo de verdad se hace desde afuera (docker compose stop), porque si no, la política de reinicio lo volvería a abrir.
-    ? { reiniciar: () => cerrar(() => process.exit(1)), apagarNoDisponible: 'El programa corre dentro de Docker: para apagarlo usá «docker compose stop» (Reiniciar sí funciona desde acá).' }
-    : {
-      apagar: () => cerrar(() => process.exit(0)),
-      reiniciar: () => cerrar(() => {
-        let salida = 'ignore';
-        try { const fd = openSync('servidor.log', 'a'); salida = fd; } catch { /* sin registro */ }
-        spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { detached: true, stdio: ['ignore', salida, salida], windowsHide: true }).unref();
-        process.exit(0);
-      }),
-    };
+  const sistema = {
+    apagar: () => cerrar(() => process.exit(0)),
+    reiniciar: () => cerrar(() => {
+      let salida = 'ignore';
+      try { const fd = openSync('servidor.log', 'a'); salida = fd; } catch { /* sin registro */ }
+      spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { detached: true, stdio: ['ignore', salida, salida], windowsHide: true }).unref();
+      process.exit(0);
+    }),
+  };
   servidor = http.createServer(crearManejador({ usuarios, faltantes, eventos, consultar: consultarTodos, estadoSeguimiento: seguimiento.estado, sistema, permisos }));
   servidor
     .on('error', e => {

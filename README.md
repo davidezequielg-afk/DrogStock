@@ -274,21 +274,3 @@ El administrador tiene una pestaña **Administración** donde elige, para **Enca
 ## Pedidos: confirmación, cancelación y filtros
 
 Al enviar un pedido se muestra su número en «Mis pedidos». Mientras todas sus droguerías estén pendientes, lo puede **cancelar** quien lo pidió o quien resuelve pedidos (queda registrado). La lista tiene filtros por estado, usuario y texto (producto, nota o número), muestra 20 y carga más con «Mostrar más». Cada producto indica si su stock es «al pedir» o cuándo se vio, y avisa si el mismo código de barras está pedido en otra droguería.
-
-## Docker
-
-Para correr el programa en un contenedor (en tu PC, un servidor o la nube):
-
-```bash
-cp .env.example .env        # completá las claves (el .env NO entra en la imagen: se pasa al arrancar)
-docker compose up -d --build
-```
-
-- Se entra en `http://localhost:3000` (otro puerto: `PUERTO_WEB=8080` en el `.env`).
-- Los datos (usuarios, pedidos, catálogos) quedan en el volumen `stock-datos`: sobreviven a actualizar la imagen.
-- `docker compose logs -f stock` muestra el registro; `docker compose stop` lo apaga.
-- El botón **Reiniciar** de la pantalla funciona (el contenedor se reinicia solo). **Apagar** se hace con `docker compose stop`.
-- Para actualizar: `git pull` (o reemplazar los archivos) y `docker compose up -d --build`.
-- Dirección https pública sin abrir puertos: túnel de Cloudflare opcional, ver los comentarios de `docker-compose.yml` (`docker compose --profile tunel up -d`).
-
-**Límite importante:** dentro de Docker no hay pantalla, así que no pueden abrirse las ventanas de Chrome para iniciar sesión con captcha. Funcionan **Suizo** (login HTTP) y **Del Sud por API**. **Asoprofarma** (y el portal web de Del Sud, que es opcional y no hace falta porque Del Sud ya usa la API) siguen necesitando el servidor en una PC con Windows, o una API oficial sin captcha.
