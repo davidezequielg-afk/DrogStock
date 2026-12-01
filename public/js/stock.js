@@ -79,8 +79,7 @@ function pintar() {
     const celda = (g, d) => {
       const f = g.celdas[d];
       if (!f) return caidas.has(d) ? '<span class="chip neu">Sin datos</span>' : '<span class="f-nada">—</span>';
-      const pedir = yo?.usuario && !yo.permisos?.pedir ? '' : `<button type="button" class="add" data-i="${filas.indexOf(f)}" title="Agregar al pedido en ${esc(d)}">+ Pedir</button>`;
-      return `<span class="chip ${estado(f.stock)}">${esc(f.stock)}</span>${pedir}`;
+      return `<span class="chip ${estado(f.stock)}">${esc(f.stock)}</span>`;
     };
     const fila = g => {
       const mios = drogs.map(d => g.celdas[d]).filter(Boolean);
@@ -97,7 +96,6 @@ function pintar() {
   $('resultados').innerHTML = `<div class="barra"><div class="resumen"><b>${total}</b> productos · <b>${conStock}</b> con stock en alguna droguería${msConsulta != null ? ` · ${(msConsulta / 1000).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s` : ''}</div>
     <label class="switch"><input type="checkbox" id="solo" ${soloStock ? 'checked' : ''}> Solo con stock</label></div>${bloques}`;
   $('solo').onchange = pintar;
-  document.querySelectorAll('.add').forEach(b => { b.onclick = () => agregar(filas[b.dataset.i], b); });
 }
 
 $('form').onsubmit = async ev => {

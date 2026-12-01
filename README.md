@@ -135,16 +135,16 @@ Copiá `.env.example` como `.env`. **Nunca lo subas al repositorio** (ya está e
 
 ## Pedidos y usuarios
 
-**Ver el stock no requiere usuario.** Para pedir hay que iniciar sesión con usuario propio (botón *+ Pedir* en cada producto).
+**Ver el stock no requiere usuario.** Los pedidos los arma el encargado o el administrador **importando un archivo** (formatos de Suizo, Del Sud y Asoprofarma); no hay carrito ni botón de pedir.
 
-1. El usuario junta productos en **Mi pedido** y lo envía. Queda guardado con **quién lo pidió** y cuándo (`datos/pedidos.json`). La app **no envía nada** a las droguerías por sí sola.
+1. Un pedido se crea al **importar un archivo** (pestaña *Pedidos recibidos*): queda guardado con **quién lo importó** y cuándo (`datos/pedidos.json`) y enseguida se consulta el stock de cada producto. La app **no envía nada** a las droguerías por sí sola.
 2. El admin/encargado ve en **Pedidos recibidos** quién pidió qué, por droguería, y puede **exportar** el pedido, marcarlo como **cargado a mano** en el portal, **Rechazar** o **Marcar como enviado** cuando termina el pedido en el portal.
 3. Al iniciar sesión, el **administrador** ve una pestaña **Usuarios** para crear usuarios eligiendo su rol, cambiarles el nombre o la clave, desactivarlos o eliminarlos. Las claves son de **4 números** y se guardan con scrypt. **Usuarios de la versión anterior** (claves de 6 números, `datos/usuarios.json`): no hace falta tocarlos. Entran escribiendo los **primeros 4 números** de su clave (sin los últimos 2) —o la clave completa de siempre— y desde ese momento su clave es de 4 números. Como las claves se guardan mezcladas (hash) y no se pueden recortar, la app reconoce ese caso probando las 100 posibilidades de los últimos 2 dígitos; la primera vez tarda ~1 s. Una clave anterior que no sea de 6 números sigue sirviendo tal cual hasta que el administrador la cambie. Al renombrar a un usuario, sus pedidos anteriores pasan a mostrar el nombre nuevo; al eliminarlo, sus pedidos se conservan.
 
 | Rol | Puede |
 |---|---|
-| **Usuario** | Consultar stock y hacer pedidos; ve solo los suyos. |
-| **Encargado** | Lo anterior, y ver los pedidos de todos (con quién los pidió) exportarlos a archivo, y marcarlos como cargados, enviados o rechazados. |
+| **Usuario** | Consultar el stock. |
+| **Encargado** | Lo anterior, y importar archivos de pedido y de faltas, ver los pedidos, exportarlos a archivo, y marcarlos como cargados, enviados o rechazados. |
 | **Administrador** | Todo lo del encargado, y administrar usuarios. |
 
 El **instalador** (`setup.exe`) tiene una página *Administrador del sistema* donde se crea el primer administrador; en disco queda solo el hash de su clave (`src/crear-admin.js`). Si se reinstala sobre una carpeta que ya tiene usuarios, se conservan.
@@ -267,7 +267,7 @@ La pestaña **Productos** solo contiene lo que agregás vos; los pedidos, búsqu
 
 ## Administración: permisos por rol
 
-El administrador tiene una pestaña **Administración** donde elige, para **Encargado** y **Usuario**, qué puede hacer cada uno: hacer pedidos, ver los pedidos de todos, marcarlos como enviados/rechazados, exportar e importar archivos, seguir productos en falta y ver la lista de productos. El administrador siempre puede todo. Sin cambios rige lo de siempre (el encargado todo; el usuario solo pedir). Se guarda en `datos/permisos.json` y el servidor lo hace cumplir en cada pedido; a quien ya tiene el programa abierto le llega al recargar.
+El administrador tiene una pestaña **Administración** donde elige, para **Encargado** y **Usuario**, qué puede hacer cada uno: ver los pedidos de todos, marcarlos como enviados/rechazados, exportar e importar archivos, seguir productos en falta y ver la lista de productos. El administrador siempre puede todo. Sin cambios rige lo de siempre (el encargado todo; el usuario solo mira el stock). Se guarda en `datos/permisos.json` y el servidor lo hace cumplir en cada pedido; a quien ya tiene el programa abierto le llega al recargar.
 
 ## Pedidos: confirmación, cancelación y filtros
 

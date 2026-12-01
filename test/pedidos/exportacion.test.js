@@ -84,7 +84,9 @@ test('HTTP: exportar y seguimiento de faltantes, solo para encargados y admins',
   const sitios = () => [{ id: 'suizo', nombre: 'Suizo' }, { id: 'delsud', nombre: 'Del Sud' }];
   let stockAhora = 'Sin stock';
   const consultar = async (_s, qs) => qs.map(q => ({ drogueria: 'Suizo', consulta: q, nombre: 'ASPIRINA X 10', stock: stockAhora, ean: '7791234567890' }));
-  const manejar = crearManejador({ usuarios, pedidos: crearPedidos(memoria()), faltantes: crearFaltantes(memoria()), sesiones: crearSesiones(), limite: crearLimite(), sitios, consultar });
+  const ps = crearPedidos(memoria()), fl = crearFaltantes(memoria());
+  const nuevoPedido = (ps, fl, usuario, items, nota = '') => { const p = ps.crear({ usuario, items, nota }, [...new Set(items.map(i => i.drogueria))]); fl?.registrar(p); return { status: 201, body: p }; };
+  const manejar = crearManejador({ usuarios, pedidos: ps, faltantes: fl, sesiones: crearSesiones(), limite: crearLimite(), sitios, consultar });
   const srv = http.createServer(manejar);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
@@ -97,10 +99,10 @@ test('HTTP: exportar y seguimiento de faltantes, solo para encargados y admins',
   const login = async (u, c) => (await pedir('/api/login', { cuerpo: { usuario: u, clave: c } })).cookie;
   try {
     const [jefe, enc, ana] = [await login('jefe', '2222'), await login('enc', '3333'), await login('ana', '1111')];
-    const p = await pedir('/api/pedidos', { cookie: ana, cuerpo: { items: [
+    const p = nuevoPedido(ps, fl, 'ana', [
       { drogueria: 'Suizo', nombre: 'ASPIRINA X 10', cantidad: 2, ean: '7791234567890', stock: 'No' },
       { drogueria: 'Suizo', nombre: 'IBUPROFENO', cantidad: 1, stock: 'Si' },            // sin código de barras
-    ] } });
+    ]);
     assert.equal(p.status, 201);
 
     // Exportar: usuario común no; encargado y admin sí

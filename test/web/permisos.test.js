@@ -11,16 +11,16 @@ const memoria = () => { let d = null; return { leer: () => d && JSON.parse(JSON.
 
 test('permisos: sin configurar rigen los de siempre; el admin tiene todo; se guarda por rol y se ignora lo desconocido', () => {
   assert.deepEqual(permisosDe({}, 'encargado'), PREDETERMINADOS.encargado);
-  assert.equal(permisosDe({}, 'usuario').pedir, true);
-  assert.equal(permisosDe({}, 'usuario').exportar, false);
+  assert.equal(permisosDe({}, 'usuario').exportar, false);       // el usuario común solo mira el stock
+  assert.equal('pedir' in permisosDe({}, 'usuario'), false);    // «hacer pedidos» ya no existe
   assert.ok(Object.values(permisosDe({}, 'admin')).every(Boolean));
   const ps = crearPermisos(memoria());
-  ps.guardar('usuario', { exportar: true, inventado: true, pedir: 'si' });
+  ps.guardar('usuario', { exportar: true, inventado: true, productos: 'si' });
   assert.equal(ps.de('usuario').exportar, true);
-  assert.equal(ps.de('usuario').pedir, true);           // un valor que no es verdadero/falso se ignora
+  assert.equal(ps.de('usuario').productos, false);      // un valor que no es verdadero/falso se ignora
   assert.equal('inventado' in ps.de('usuario'), false);
   assert.equal(ps.de('encargado').exportar, true);       // el otro rol no cambió
-  assert.throws(() => ps.guardar('admin', { pedir: false }), /no se puede configurar/);
+  assert.throws(() => ps.guardar('admin', { exportar: false }), /no se puede configurar/);
 });
 
 test('HTTP: el admin define qué puede cada rol y el servidor lo hace cumplir', async () => {
@@ -29,13 +29,13 @@ test('HTTP: el admin define qué puede cada rol y el servidor lo hace cumplir', 
   const pedidos = crearPedidos(memoria());
   const permisos = crearPermisos(memoria());
   const srv = http.createServer(crearManejador({ usuarios, pedidos, permisos, sitios: () => [{ id: 'suizo', nombre: 'Suizo' }] }));
+  const crear = u => pedidos.crear({ usuario: u, items: [{ drogueria: 'Suizo', nombre: 'X', cantidad: 1 }] }, ['Suizo']);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
   const entrar = async u => (await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: u, clave: '1234' }) })).headers.get('set-cookie').split(';')[0];
   const pedir = async (ruta, cookie, cuerpo) => { const r = await fetch(base + ruta, { method: cuerpo ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', cookie }, body: cuerpo && JSON.stringify(cuerpo) }); return { status: r.status, body: await r.json().catch(() => null) }; };
   try {
     const [jefe, enc, ana] = [await entrar('jefe'), await entrar('enc'), await entrar('ana')];
-    const item = { items: [{ drogueria: 'Suizo', nombre: 'X', cantidad: 1 }] };
     // solo el admin ve y cambia los permisos
     assert.equal((await pedir('/api/permisos', enc)).status, 403);
     assert.equal((await pedir('/api/permisos', enc, { rol: 'usuario', permisos: { exportar: true } })).status, 403);
@@ -45,8 +45,7 @@ test('HTTP: el admin define qué puede cada rol y el servidor lo hace cumplir', 
     assert.equal((await pedir('/api/yo', enc)).body.permisos.exportar, true);
     assert.equal((await pedir('/api/yo', jefe)).body.permisos.productos, true);
     // el encargado ve todos los pedidos; el usuario solo los suyos
-    assert.equal((await pedir('/api/pedidos', ana, item)).status, 201);
-    assert.equal((await pedir('/api/pedidos', enc, item)).status, 201);
+    crear('ana'); crear('enc');
     assert.equal((await pedir('/api/pedidos', enc)).body.length, 2);
     assert.equal((await pedir('/api/pedidos', ana)).body.length, 1);
     assert.equal((await pedir('/api/productos', ana)).status, 403);
@@ -56,11 +55,10 @@ test('HTTP: el admin define qué puede cada rol y el servidor lo hace cumplir', 
     assert.equal((await pedir('/api/productos', ana)).status, 200);
     assert.equal((await pedir('/api/pedidos', enc)).body.length, 1);
     assert.equal((await pedir('/api/pedidos/1/resolver', enc, { drogueria: 'Suizo', estado: 'enviado' })).status, 403);
-    // sin «pedir» no se puede crear un pedido
-    await pedir('/api/permisos', jefe, { rol: 'usuario', permisos: { pedir: false } });
-    assert.equal((await pedir('/api/pedidos', ana, item)).status, 403);
+    // ya no existe la ruta para que un usuario cree pedidos
+    assert.notEqual((await pedir('/api/pedidos', ana, { items: [{ drogueria: 'Suizo', nombre: 'X', cantidad: 1 }] })).status, 201);
     // un rol que no existe no se configura
-    assert.equal((await pedir('/api/permisos', jefe, { rol: 'admin', permisos: { pedir: false } })).status, 400);
+    assert.equal((await pedir('/api/permisos', jefe, { rol: 'admin', permisos: { exportar: false } })).status, 400);
   } finally { srv.close(); srv.closeAllConnections(); }
 });
 
@@ -75,8 +73,7 @@ test('HTTP: cancelar un pedido sin trabajar — lo puede su dueño o quien resue
   const post = async (ruta, cookie, cuerpo = {}) => (await fetch(base + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(cuerpo) })).status;
   try {
     const [enc, ana, luis] = [await entrar('enc'), await entrar('ana'), await entrar('luis')];
-    const nuevo = () => post('/api/pedidos', ana, { items: [{ drogueria: 'Suizo', nombre: 'X', cantidad: 1 }] });
-    await nuevo(); await nuevo(); await nuevo();
+    for (let i = 0; i < 3; i++) pedidos.crear({ usuario: 'ana', items: [{ drogueria: 'Suizo', nombre: 'X', cantidad: 1 }] }, ['Suizo']);
     assert.equal(await post('/api/pedidos/1/cancelar', luis), 403);                 // otro usuario: no
     assert.equal(await post('/api/pedidos/1/cancelar', ana), 200);                  // su dueña: sí
     assert.equal(await post('/api/pedidos/1/cancelar', ana), 400);                  // ya cancelado

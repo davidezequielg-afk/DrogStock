@@ -114,7 +114,8 @@ test('HTTP: el encargado ve y refresca la disponibilidad en vivo; el usuario ve 
   const estados = { Suizo: 'Sin stock', 'Del Sud': 'Sin stock', Asoprofarma: null };
   const p = portales(estados);
   const fl = crearFaltantes(memoria());
-  const manejar = crearManejador({ usuarios, pedidos: crearPedidos(memoria()), faltantes: fl, productos: crearProductos(memoria()), sesiones: crearSesiones(), limite: crearLimite(), sitios: () => SITIOS, consultar: p.consultar });
+  const pedidosSvc = crearPedidos(memoria());
+  const manejar = crearManejador({ usuarios, pedidos: pedidosSvc, faltantes: fl, productos: crearProductos(memoria()), sesiones: crearSesiones(), limite: crearLimite(), sitios: () => SITIOS, consultar: p.consultar });
   const srv = http.createServer(manejar);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
@@ -125,7 +126,7 @@ test('HTTP: el encargado ve y refresca la disponibilidad en vivo; el usuario ve 
   const login = async (u, c) => (await pedir('/api/login', { cuerpo: { usuario: u, clave: c } })).cookie;
   try {
     const [enc, ana] = [await login('enc', '3333'), await login('ana', '1111')];
-    await pedir('/api/pedidos', { cookie: ana, cuerpo: { items: [{ drogueria: 'Suizo', nombre: 'LOTRIAL 10 MG X 30', cantidad: 1, ean: EAN, stock: 'No' }] } });
+    fl.registrar(pedidosSvc.crear({ usuario: 'ana', items: [{ drogueria: 'Suizo', nombre: 'LOTRIAL 10 MG X 30', cantidad: 1, ean: EAN, stock: 'No' }] }, ['Suizo']));
     assert.equal((await pedir('/api/faltantes/revisar', { cookie: ana, cuerpo: { vivo: true } })).status, 403);   // consultar a las droguerías: solo el encargado
     assert.equal((await pedir('/api/faltantes/revisar', { cookie: enc, cuerpo: { vivo: true } })).status, 200);
     estados['Del Sud'] = 'Disponible';

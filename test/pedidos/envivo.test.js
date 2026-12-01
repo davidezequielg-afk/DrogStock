@@ -84,7 +84,9 @@ test('HTTP en vivo: cada pantalla recibe el aviso que le corresponde y solo ese'
   await usuarios.crear({ usuario: 'ana', clave: '1111' });
   await usuarios.crear({ usuario: 'beto', clave: '2222' });
   const consultar = async (_s, qs) => qs.map(q => ({ drogueria: 'D1', consulta: q, nombre: 'AVENO', stock: 'Si', ean: '7793742005459' }));
-  const manejar = crearManejador({ usuarios, pedidos: crearPedidos(memoria()), faltantes: crearFaltantes(memoria()), sesiones: crearSesiones(), limite: crearLimite(), sitios: () => [{ id: 'd1', nombre: 'D1' }], consultar });
+  const ps = crearPedidos(memoria()), fl = crearFaltantes(memoria());
+  const eventos = crearEventos({ vigente: u => usuarios.obtener(u) });
+  const manejar = crearManejador({ usuarios, pedidos: ps, faltantes: fl, eventos, sesiones: crearSesiones(), limite: crearLimite(), sitios: () => [{ id: 'd1', nombre: 'D1' }], consultar });
   const srv = http.createServer(manejar);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
@@ -100,7 +102,11 @@ test('HTTP en vivo: cada pantalla recibe el aviso que le corresponde y solo ese'
     const [oEnc, oAna, oBeto] = [await escuchar(base, enc), await escuchar(base, ana), await escuchar(base, beto)];
     oyentes.push(oEnc, oAna, oBeto);
 
-    await pedir('/api/pedidos', { cookie: ana, cuerpo: { items: [{ drogueria: 'D1', nombre: 'AVENO', cantidad: 1, ean: '7793742005459', stock: 'No' }] } });
+    // Se crea un pedido (en la app se crea al importar un archivo) y se avisa a quien corresponde.
+    const ped = ps.crear({ usuario: 'ana', items: [{ drogueria: 'D1', nombre: 'AVENO', cantidad: 1, ean: '7793742005459', stock: 'No' }] }, ['D1']);
+    fl.registrar(ped);
+    eventos.publicar({ tipo: 'pedidos', aviso: `Nuevo pedido #${ped.id} de ${ped.usuario}` });
+    eventos.publicar({ tipo: 'faltantes' });
     await esperar(() => oEnc.recibidos.some(e => e.tipo === 'pedidos') && oAna.recibidos.length >= 2);
     assert.match(oEnc.recibidos.find(e => e.tipo === 'pedidos').aviso, /Nuevo pedido #1 de ana/); // el encargado se entera
     assert.equal(oAna.recibidos.find(e => e.tipo === 'pedidos').aviso, undefined);                // ana no recibe el aviso del encargado

@@ -103,7 +103,8 @@ test('HTTP: la lista solo tiene lo que se agrega a propósito (buscar o pedir no
   const soloCodigos = { id: 'solo', nombre: 'Solo códigos', url: 'x', user: '1', pass: 'p', soloCodigos: true, http: { login: async () => ({}),
     buscar: async (_s, q) => { if (!/^\d{5,}$/.test(q)) throw Object.assign(new Error('solo por código'), { soloCodigos: true }); const h = CATALOGO['Del Sud'][q]; return h ? [{ nombre: h[0], stock: h[1], ean: q }] : []; } } };
   const sitios = () => [{ id: 'suizo', nombre: 'Suizo' }, { id: 'delsud', nombre: 'Del Sud' }, soloCodigos];
-  const manejar = crearManejador({ usuarios, pedidos: crearPedidos(memoria()), faltantes: crearFaltantes(memoria()), productos: ps, sesiones: crearSesiones(), limite: crearLimite(), sitios, consultar: (ss, qs, op) => ss.some(s => s.http) ? consultarTodos(ss, qs, op) : consultar(ss, qs, op) });
+  const pedidosSvc = crearPedidos(memoria());
+  const manejar = crearManejador({ usuarios, pedidos: pedidosSvc, faltantes: crearFaltantes(memoria()), productos: ps, sesiones: crearSesiones(), limite: crearLimite(), sitios, consultar: (ss, qs, op) => ss.some(s => s.http) ? consultarTodos(ss, qs, op) : consultar(ss, qs, op) });
   const srv = http.createServer(manejar);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
@@ -116,7 +117,7 @@ test('HTTP: la lista solo tiene lo que se agrega a propósito (buscar o pedir no
     const [enc, ana] = [await login('enc', '3333'), await login('ana', '1111')];
     // buscar o pedir NO agrega nada a la lista
     await pedir('/api/stock', { cuerpo: { productos: ['7793742004377'], sitios: ['suizo', 'delsud'] } });
-    await pedir('/api/pedidos', { cookie: ana, cuerpo: { items: [{ drogueria: 'Suizo', nombre: 'LOTRIAL 10 MG X 30', cantidad: 1, ean: '7795345011608', stock: 'Sin stock' }] } });
+    pedidosSvc.crear({ usuario: 'ana', items: [{ drogueria: 'Suizo', nombre: 'LOTRIAL 10 MG X 30', cantidad: 1, ean: '7795345011608', stock: 'Sin stock' }] }, ['Suizo']);
     assert.equal(ps.listar().length, 0);
     // lo que la persona elige agregar sí entra, y desde ahí se mantiene actualizado con lo que se busca
     assert.equal((await pedir('/api/productos', { cookie: enc, cuerpo: { items: [{ ean: '7793742004377', nombre: 'PLIDEX' }, { ean: '7795345011608', nombre: 'LOTRIAL 10 MG X 30' }] } })).status, 201);

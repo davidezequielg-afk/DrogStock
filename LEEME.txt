@@ -2,7 +2,7 @@ STOCK DROGUERIAS - GUIA RAPIDA
 ==============================
 
 QUE ES
-Pagina web interna para consultar el stock de productos en las droguerias y hacer pedidos.
+Pagina web interna para consultar el stock de productos en las droguerias y gestionar los pedidos que se importan por archivo.
 Corre en UNA computadora (el servidor) y las demas la abren desde el navegador.
 
 INSTALACION (Windows 10/11)  -  todo se hace con setup.exe
@@ -43,9 +43,9 @@ PRODUCTOS EN FALTA EN VIVO
 
 USUARIOS Y PEDIDOS
   - Ver el stock no pide usuario (salvo que se haya definido ACCESO_CLAVE en el .env).
-    Para hacer pedidos: "Ingresar para pedir" con el usuario que cree el administrador.
+    Los encargados y el administrador entran con "Ingresar" para importar pedidos y ver la lista de faltas.
   - El administrador entra, abre la pestana "Usuarios" y crea usuarios eligiendo su rol:
-    Usuario (solo pide), Encargado (revisa pedidos, exporta e importa archivos y sigue los faltantes)
+    Usuario (solo mira el stock), Encargado (revisa pedidos, exporta e importa archivos y sigue los faltantes)
     En cada pedido, «Ver stock ahora» consulta el stock real de cada producto; al exportar se puede tildar
     «solo lo que hay stock» para dejar afuera lo que falta.
     o Administrador (ademas maneja usuarios).

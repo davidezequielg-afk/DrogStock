@@ -1,7 +1,6 @@
 // CAPA DOMINIO: qué puede hacer cada rol. El administrador siempre puede todo; para «encargado» y «usuario»
 // el administrador elige, permiso por permiso, qué tienen habilitado (pestaña Administración).
 export const PERMISOS = [
-  { id: 'pedir', nombre: 'Hacer pedidos', ayuda: 'Ve la pestaña «Mi pedido» y el botón «+ Pedir» en el stock.' },
   { id: 'verTodos', nombre: 'Ver los pedidos de todos', ayuda: 'Ve los pedidos de todos los usuarios y quién los pidió (si no, solo ve los suyos).' },
   { id: 'resolver', nombre: 'Marcar pedidos como cargados, enviados o rechazados', ayuda: 'Resuelve cada droguería de un pedido.' },
   { id: 'exportar', nombre: 'Exportar e importar archivos de pedido', ayuda: 'Archivos en el formato de cada droguería, y «Ver stock ahora» en un pedido.' },
@@ -14,7 +13,7 @@ const todos = valor => Object.fromEntries(PERMISOS.map(p => [p.id, valor]));
 // Lo que tiene cada rol mientras el administrador no cambie nada (igual que antes de existir esta pantalla).
 export const PREDETERMINADOS = {
   encargado: todos(true),
-  usuario: { ...todos(false), pedir: true },
+  usuario: todos(false),
 };
 
 // Permisos de un rol: los guardados, completados con los predeterminados. admin: todo.

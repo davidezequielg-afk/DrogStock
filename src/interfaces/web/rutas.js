@@ -89,9 +89,6 @@ export function crearManejador({
       return nuevos;
     } catch (e) { console.error('[productos]', e.message); return 0; }
   };
-  const aprenderDePedido = pedido => {
-    try { registrarSiEstan(pedido.items.filter(i => i.ean).map(i => ({ ean: i.ean, nombre: i.nombre, drogueria: idDe(i.drogueria), estado: i.stock }))); } catch (e) { console.error('[productos]', e.message); }
-  };
 
   return async function manejar(req, res) {
     const url = req.url.split('?')[0];
@@ -199,19 +196,6 @@ export function crearManejador({
 
     // --- Pedidos -----------------------------------------------------------------------------------------
     if (req.method === 'GET' && url === '/api/pedidos') return json(res, 200, pedidos.listar({ ...yo, todos: puede.verTodos }));
-
-    if (req.method === 'POST' && url === '/api/pedidos') {
-      if (!puede.pedir) return sinPermiso();
-      const { items, nota } = await leerBody(req);
-      return intentar(res, () => {
-        const pedido = pedidos.crear({ usuario: yo.usuario, items, nota }, sitios().map(s => s.nombre));
-        const enFalta = faltantes.registrar(pedido); // lo que se pidió sin stock queda en seguimiento
-        aprenderDePedido(pedido);
-        eventos.publicar({ tipo: 'pedidos', aviso: `Nuevo pedido #${pedido.id} de ${pedido.usuario}` });
-        if (enFalta.length) eventos.publicar({ tipo: 'faltantes' });
-        return json(res, 201, pedido);
-      });
-    }
 
     // --- Exportar (solo encargado y admin): archivo de pedido en el formato de cada droguería --------------
     if (req.method === 'GET' && url === '/api/exportar') {

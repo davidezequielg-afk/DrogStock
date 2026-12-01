@@ -1,5 +1,7 @@
 // Utilidades compartidas por todas las pantallas: acceso al DOM, escape de HTML, llamadas a la API, fechas y avisos.
 
+let yo = null; // usuario conectado (lo completa inicio.js al cargar la página)
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 

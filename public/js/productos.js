@@ -65,7 +65,7 @@ async function pintarProductos(mensaje, silencioso = false) {
   listaProductos = lista;
   const ultima = listaProductos.map(p => p.actualizado).filter(Boolean).sort().at(-1);
   $('vProductos').innerHTML = (mensaje ? `<p class="msg ${mensaje.err ? 'err' : ''}">${esc(mensaje.texto)}</p>` : '') + `
-    <p class="ayuda" style="margin:0 0 12px">Tu lista de productos con su código de barras. Tiene solo lo que vos agregás (a mano o con «Solo agregar a la lista de productos»); buscar o pedir no la llena. La usa Del Sud para buscar por nombre.</p>
+    <p class="ayuda" style="margin:0 0 12px">Tu lista de productos con su código de barras. Tiene solo lo que vos agregás (a mano o con «Solo agregar a la lista de productos»); buscar o importar un pedido no la llena. La usa Del Sud para buscar por nombre.</p>
     ${htmlCatalogoDds(dds)}
     <div class="exportar"><b>Catálogo de consulta</b>
       <span class="ayuda" style="margin:0">${catalogo.total ? `${catalogo.total.toLocaleString('es-AR')} productos de ${esc(catalogo.origen)} (cargado el ${fechaCorta(catalogo.fecha)}). ` : 'Sin cargar. '}Sirve para que <b>cualquiera</b> pueda buscar por nombre en Del Sud: el nombre se traduce a códigos de barras y se consulta su estado.</span>

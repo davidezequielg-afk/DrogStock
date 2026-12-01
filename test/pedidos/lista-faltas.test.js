@@ -98,12 +98,12 @@ test('HTTP: buscar la lista en todas las droguerías y agregar lo elegido al ped
     assert.deepEqual(r.body.droguerias.map(d => d.nombre), ['Suizo', 'Del Sud', 'Asoprofarma']);
     assert.equal(pedidos.listar({ usuario: 'x', rol: 'admin' }).length, 0);          // buscar no crea nada
 
-    // Se agregan al pedido los elegidos (lo mismo que hace la pantalla)
+    // Se crea un pedido con los elegidos (ya no se arma desde la pantalla de faltas: se crea directo)
     const items = [
       { drogueria: 'Suizo', nombre: r.body.productos[0].droguerias[0].nombrePortal, cantidad: 1, ean: '7796285286644', stock: 'Disponible' },
       { drogueria: 'Asoprofarma', nombre: r.body.productos[1].droguerias[2].nombrePortal, cantidad: 6, ean: '7793640002093', stock: 'Disponible' },
     ];
-    const ped = await pedir('/api/pedidos', { cookie: enc, cuerpo: { items, nota: 'Desde la lista de faltas faltas2.pdf' } });
+    const ped = { status: 201, body: pedidos.crear({ usuario: 'enc', items, nota: 'Desde la lista de faltas faltas2.pdf' }, ['Suizo', 'Asoprofarma']) };
     assert.equal(ped.status, 201);
     const exp = await fetch(`${base}/api/exportar?drogueria=asoprofarma`, { headers: { Cookie: enc } });   // y ya se puede exportar
     assert.equal(await exp.text(), '7793640002093  6ACTRON PEDIATRICO'.padEnd(46) + '\r\n');

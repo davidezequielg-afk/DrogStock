@@ -57,7 +57,7 @@ test('HTTP: «Ver stock ahora» consulta por código de barras, muestra qué hay
   const login = async (u, c) => (await pedir('/api/login', { cuerpo: { usuario: u, clave: c } })).cookie;
   try {
     const [enc, david] = [await login('enc', '3333'), await login('david', '1111')];
-    const p = (await pedir('/api/pedidos', { cookie: david, cuerpo: { items: ITEMS } })).body;
+    const p = ps.crear({ usuario: 'david', items: ITEMS }, ['Suizo']);
     assert.equal((await pedir(`/api/pedidos/${p.id}/stock`, { cookie: david, cuerpo: { drogueria: 'Suizo' } })).status, 403);   // consultar a la droguería: encargado
     assert.equal((await pedir(`/api/pedidos/${p.id}/stock`, { cookie: enc, cuerpo: { drogueria: 'Nadie' } })).status, 400);
     const r = await pedir(`/api/pedidos/${p.id}/stock`, { cookie: enc, cuerpo: { drogueria: 'Suizo' } });
@@ -72,7 +72,7 @@ test('HTTP: «Ver stock ahora» consulta por código de barras, muestra qué hay
     const solo = await pedir(`/api/exportar?drogueria=suizo&pedido=${p.id}&soloStock=1`, { cookie: enc, crudo: true });
     assert.equal(solo.status, 200);
     assert.deepEqual(solo.body.split('\r\n').filter(Boolean).map(l => l.slice(0, 13)), ['7798006300202', '7792183487961']);   // solo lo que hay
-    const p2 = (await pedir('/api/pedidos', { cookie: david, cuerpo: { items: [ITEMS[0]] } })).body;
+    const p2 = ps.crear({ usuario: 'david', items: [ITEMS[0]] }, ['Suizo']);
     const nada = await pedir(`/api/exportar?drogueria=suizo&pedido=${p2.id}&soloStock=1`, { cookie: enc });
     assert.equal(nada.status, 404); assert.match(nada.body.error, /Ver stock ahora/);                                    // sin consultar: explica qué hacer
   } finally { srv.close(); }

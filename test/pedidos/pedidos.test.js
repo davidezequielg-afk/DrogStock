@@ -70,7 +70,8 @@ test('HTTP: login, pedido de un usuario, el encargado lo resuelve', async () => 
   await usuarios.crear({ usuario: 'ana', clave: '1111' });
   await usuarios.crear({ usuario: 'enc', clave: '3333', rol: 'encargado' });
   const sitios = () => [{ id: 'd1', nombre: 'D1' }, { id: 'd2', nombre: 'D2' }];
-  const manejar = crearManejador({ usuarios, pedidos: crearPedidos(memoria()), sesiones: crearSesiones(), limite: crearLimite(), sitios });
+  const ps = crearPedidos(memoria());
+  const manejar = crearManejador({ usuarios, pedidos: ps, sesiones: crearSesiones(), limite: crearLimite(), sitios });
   const srv = http.createServer(manejar);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
@@ -83,14 +84,13 @@ test('HTTP: login, pedido de un usuario, el encargado lo resuelve', async () => 
     assert.equal((await pedir('/')).status, 200);
     assert.equal((await pedir('/api/yo')).body.usuario, null);                     // anónimo: sin usuario
     assert.equal((await pedir('/api/pedidos')).status, 401);                       // pedir sí exige iniciar sesión
-    assert.equal((await pedir('/api/pedidos', { cuerpo: { items: [{ drogueria: 'D1', nombre: 'P', cantidad: 1 }] } })).status, 401);
     assert.equal((await pedir('/api/login', { cuerpo: { usuario: 'ana', clave: 'mala' } })).status, 401);
     const ana = (await pedir('/api/login', { cuerpo: { usuario: 'ana', clave: '1111' } })).cookie;
     const jefe = (await pedir('/api/login', { cuerpo: { usuario: 'jefe', clave: '2222' } })).cookie;
     assert.ok(ana && jefe);
 
-    const nuevo = await pedir('/api/pedidos', { cookie: ana, cuerpo: { items: [{ drogueria: 'D1', nombre: 'Aspirina', cantidad: 3 }, { drogueria: 'D2', nombre: 'Ibu', cantidad: 1 }] } });
-    assert.equal(nuevo.status, 201);
+    // (los pedidos se crean importando un archivo; acá se crea directo con el servicio)
+    const nuevo = { body: ps.crear({ usuario: 'ana', items: [{ drogueria: 'D1', nombre: 'Aspirina', cantidad: 3 }, { drogueria: 'D2', nombre: 'Ibu', cantidad: 1 }] }, ['D1', 'D2']) };
     assert.equal(nuevo.body.usuario, 'ana');                                       // queda registrado quién pidió
     assert.equal(nuevo.body.envios.D1.estado, 'pendiente');                        // nada se envía solo
 
@@ -163,7 +163,8 @@ test('HTTP: el admin renombra y elimina usuarios; no puede eliminarse a sí mism
   const usuarios = crearUsuarios(memoria());
   await usuarios.crear({ usuario: 'jefe', clave: '2222', rol: 'admin' });
   await usuarios.crear({ usuario: 'ana', clave: '1111' });
-  const manejar = crearManejador({ usuarios, pedidos: crearPedidos(memoria()), sesiones: crearSesiones(), limite: crearLimite(), sitios: () => [{ id: 'd1', nombre: 'D1' }] });
+  const ps = crearPedidos(memoria());
+  const manejar = crearManejador({ usuarios, pedidos: ps, sesiones: crearSesiones(), limite: crearLimite(), sitios: () => [{ id: 'd1', nombre: 'D1' }] });
   const srv = http.createServer(manejar);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
@@ -174,8 +175,7 @@ test('HTTP: el admin renombra y elimina usuarios; no puede eliminarse a sí mism
   try {
     const jefe = (await pedir('/api/login', { cuerpo: { usuario: 'jefe', clave: '2222' } })).cookie;
     const ana = (await pedir('/api/login', { cuerpo: { usuario: 'ana', clave: '1111' } })).cookie;
-    const pedido = await pedir('/api/pedidos', { cookie: ana, cuerpo: { items: [{ drogueria: 'D1', nombre: 'P', cantidad: 1 }] } });
-    assert.equal(pedido.status, 201);
+    ps.crear({ usuario: 'ana', items: [{ drogueria: 'D1', nombre: 'P', cantidad: 1 }] }, ['D1']);
 
     assert.equal((await pedir('/api/usuarios/ana/nombre', { cookie: ana, cuerpo: { nuevo: 'otro' } })).status, 403); // solo admin
     assert.equal((await pedir('/api/usuarios/ana/nombre', { cookie: jefe, cuerpo: { nuevo: 'anita' } })).body.usuario, 'anita');
