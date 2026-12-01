@@ -129,6 +129,7 @@ foreach ($d in @(@('suizo', 'Suizo Argentina'), @('asoprofarma', 'Asoprofarma'),
   $u = Nuevo-Texto 212 $y 220; $c = Nuevo-Texto 448 $y 240 -Clave
   $pClaves.Controls.AddRange(@($u, $c)); $campos[$d[0]] = @($u, $c); $y += 42
 }
+$pClaves.Controls.Add((Nuevo-Label 'Del Sud: número de cliente y clave de la API (sin @). Asoprofarma: opcional, se inicia sesión a mano.' 212 ($y - 20) 520 18 $fChica $cGris))
 $sep = New-Object Windows.Forms.Panel; $sep.Location = New-Object Drawing.Point(36, ($y + 6)); $sep.Size = New-Object Drawing.Size(688, 1); $sep.BackColor = [Drawing.Color]::FromArgb(203, 213, 225)
 $pClaves.Controls.Add($sep)
 $y += 20
@@ -136,7 +137,7 @@ $pClaves.Controls.Add((Nuevo-Label 'Clave compartida' 36 ($y + 3) 170 24 $fGrand
 $tAccUser = Nuevo-Texto 212 $y 220; $tAccUser.Text = 'stock'
 $tAccClave = Nuevo-Texto 448 $y 240 -Clave
 $pClaves.Controls.AddRange(@($tAccUser, $tAccClave))
-$pClaves.Controls.Add((Nuevo-Label 'Opcional: si la completás, todas las PCs deben escribirla para abrir la página (incluso para ver el stock). Dejala vacía para que el stock se vea libre; los pedidos siempre piden usuario.' 36 ($y + 36) 690 22 $fChica $cGris))
+$pClaves.Controls.Add((Nuevo-Label 'Opcional: si la completás, todas las PCs deben escribirla para abrir la página (incluso para ver el stock). Dejala vacía para que el stock se vea libre.' 36 ($y + 36) 690 36 $fChica $cGris))
 $cMostrar = New-Object Windows.Forms.CheckBox
 $cMostrar.Text = 'Mostrar las claves'; $cMostrar.Location = New-Object Drawing.Point(36, ($y + 70)); $cMostrar.Size = New-Object Drawing.Size(240, 26); $cMostrar.Font = $fChica
 $cMostrar.Add_CheckedChanged({

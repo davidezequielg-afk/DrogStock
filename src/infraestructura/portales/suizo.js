@@ -58,5 +58,6 @@ async function buscar(ses, consulta) {
 export const suizo = {
   id: 'suizo',
   nombre: 'Suizo Argentina',
+  urlPredeterminada: 'https://web1.suizoargentina.com/login', // si SUIZO_URL queda vacía en el .env
   http: { login, buscar },
 };

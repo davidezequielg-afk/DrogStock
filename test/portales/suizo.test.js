@@ -36,3 +36,21 @@ test('estadoDeStock: Suizo se muestra igual que las demás droguerías', () => {
   assert.equal(estadoDeStock('raro'), 'raro');
   assert.equal(estadoDeStock(undefined), '');
 });
+
+test('sin URL en el .env (instalación con setup.exe) cada portal usa su dirección de siempre y queda configurado', async () => {
+  const { cargarSitios } = await import('../../src/aplicacion/catalogo.js');
+  const { sitioConfigurado } = await import('../../src/dominio/resultado.js');
+  const guardado = { s: process.env.SUIZO_URL, a: process.env.ASOPROFARMA_URL };
+  delete process.env.SUIZO_URL; delete process.env.ASOPROFARMA_URL;
+  const previo = { su: process.env.SUIZO_USER, sp: process.env.SUIZO_PASS };
+  process.env.SUIZO_USER = 'u'; process.env.SUIZO_PASS = 'p';
+  try {
+    const sitios = Object.fromEntries(cargarSitios(true).map(s => [s.id, s]));
+    assert.match(sitios.suizo.url, /^https:\/\/web1\.suizoargentina\.com\/login$/);
+    assert.match(sitios.asoprofarma.url, /^https:\/\/socios-ng\.asoprofarma\.com\.ar/);
+    assert.equal(sitioConfigurado(sitios.suizo), true);
+    assert.equal(sitioConfigurado(sitios.asoprofarma), true);      // antes decía «FALTA completar en .env: ASOPROFARMA_URL»
+  } finally {
+    for (const [k, v] of [['SUIZO_URL', guardado.s], ['ASOPROFARMA_URL', guardado.a], ['SUIZO_USER', previo.su], ['SUIZO_PASS', previo.sp]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+});
