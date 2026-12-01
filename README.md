@@ -29,7 +29,7 @@ La ventana solo vuelve a abrirse si el token de renovación deja de servir (venc
 
 - Busca por **nombre** o por **código** (códigos de barras, troquel o código de droguería: cualquier número de 5 o más dígitos).
 - Varios productos a la vez (separados por coma), consultados en paralelo.
-- Muestra cada producto en **una línea**, con un recuadro de color por droguería (Suizo, Del Sud y, al final, Asoprofarma). Etiquetas iguales en todas: **Disponible / Poco stock / Sin stock** (Suizo informa Si / Pocos / No y se traduce), y un filtro "Solo con stock".
+- Muestra cada producto en **una línea**, con un recuadro de color por droguería. El mismo producto escrito distinto en cada droguería (por ejemplo «LOTEMAX GTS X 5 ML», «LOTEMAX 05% SUS OFT X 5ML» y «LOTEMAX 0,5% 5 ML SUSP») se junta en una sola línea: se compara la marca y los números (volumen, dosis, porcentaje); debajo del nombre se ve cómo lo llama cada droguería. Presentaciones distintas (120 ml / 250 ml) no se juntan (Suizo, Del Sud y, al final, Asoprofarma). Etiquetas iguales en todas: **Disponible / Poco stock / Sin stock** (Suizo informa Si / Pocos / No y se traduce), y un filtro "Solo con stock".
 - Búsquedas rápidas: reutiliza la sesión iniciada en el portal (entre 0,05 y 1,2 s por búsqueda); el servidor arranca en ~2 s sin abrir ninguna ventana.
 - Funciona en red: un servidor, varias PCs usándolo desde el navegador, con clave de acceso opcional.
 - También disponible por consola, con exportación a CSV.

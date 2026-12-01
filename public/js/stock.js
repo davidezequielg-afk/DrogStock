@@ -24,38 +24,6 @@ function estado(t) {
   return 'neu';
 }
 
-// Para comparar sin tildes ni mayúsculas.
-const sinTildes = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-
-// Nombre comparable entre droguerías: sin tildes, mayúsculas, espacios ni signos.
-const claveNombre = n => sinTildes(n).replace(/[^a-z0-9]/g, '');
-
-// ¿Parecen el mismo producto aunque se escriba distinto? Mismas palabras y números, aceptando abreviaturas (SOB / SOBRES).
-const palabras = n => sinTildes(n).replace(/(\d)([a-z])/g, '$1 $2').replace(/([a-z])(\d)/g, '$1 $2').split(/[^a-z0-9]+/).filter(Boolean);
-function mismoNombre(a, b) {
-  const x = palabras(a), y = palabras(b);
-  return x.length === y.length && x.length > 0 && x.every((t, i) => t === y[i] || (/^[a-z]+$/.test(t) && /^[a-z]+$/.test(y[i]) && Math.min(t.length, y[i].length) >= 3 && (t.startsWith(y[i]) || y[i].startsWith(t))));
-}
-
-// Junta las filas de UNA búsqueda en productos: el mismo producto de distintas droguerías queda en una sola línea.
-// Se une por código de barras y, si no lo hay, por nombre igual (sin tildes, mayúsculas ni espacios).
-function agruparProductos(items) {
-  const grupos = new Map(), porNombre = new Map();
-  const poner = (clave, f) => {
-    let k = clave, n = 1;
-    while (grupos.get(k)?.celdas[f.drogueria]) k = `${clave}#${++n}`; // dos productos de la misma droguería no se pisan
-    if (!grupos.has(k)) grupos.set(k, { celdas: {} });
-    grupos.get(k).celdas[f.drogueria] = f;
-  };
-  for (const f of items.filter(f => f.ean)) { const k = `e:${f.ean}`; if (!porNombre.has(claveNombre(f.nombre))) porNombre.set(claveNombre(f.nombre), k); poner(k, f); }
-  for (const f of items.filter(f => !f.ean)) {
-    // Sin código de barras: se une al producto de otra droguería que se llame igual (o casi: abreviaturas); si no hay, queda solo.
-    const parecido = [...grupos].find(([, g]) => !g.celdas[f.drogueria] && Object.values(g.celdas).some(c => mismoNombre(c.nombre, f.nombre)));
-    poner(porNombre.get(claveNombre(f.nombre)) ?? parecido?.[0] ?? `n:${claveNombre(f.nombre)}`, f);
-  }
-  return [...grupos.values()];
-}
-
 function pintar() {
   const soloStock = $('solo')?.checked ?? false;
   const lugar = n => { const i = SITIOS.findIndex(x => x.nombre === n); return i < 0 ? 99 : i; };
