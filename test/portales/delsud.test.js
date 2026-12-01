@@ -1,34 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  extraerProductos, estadoDeStock, urlBusqueda,
   estadoDeStockApiOficial, extraerProductosApiOficial, esApiOficial, URL_API_OFICIAL
 } from '../../src/infraestructura/portales/delsud.js';
-
-const hay = { productName: 'AVENO 250 ML EMUL        ', stockStatus: ' ', stock: [{ centroId: 'BSAS', estadoStockId: ' ', disponible: 1 }] };
-const falta = { productName: 'NIVEA ATOPIC CONTROL SPRAY', stockStatus: 'F', stock: [{ centroId: 'BSAS', estadoStockId: 'F', disponible: 0 }] };
-
-test('estadoDeStock: disponible > 0 en algún centro = Disponible; faltante = Sin stock', () => {
-  assert.equal(estadoDeStock(hay), 'Disponible');
-  assert.equal(estadoDeStock(falta), 'Sin stock');
-  assert.equal(estadoDeStock({ stock: [{ disponible: 0 }, { disponible: 3 }] }), 'Disponible');
-  assert.equal(estadoDeStock({}), 'Sin stock');
-});
-
-test('extraerProductos limpia nombres y descarta filas vacías', () => {
-  assert.deepEqual(extraerProductos({ result: [hay, falta, { productName: '  ' }] }), [
-    { nombre: 'AVENO 250 ML EMUL', stock: 'Disponible' },
-    { nombre: 'NIVEA ATOPIC CONTROL SPRAY', stock: 'Sin stock' },
-  ]);
-  assert.deepEqual(extraerProductos({}), []);
-  assert.deepEqual(extraerProductos(null), []);
-});
-
-test('urlBusqueda codifica la consulta', () => {
-  const u = new URL(urlBusqueda('ibu evanol 400&x'));
-  assert.equal(u.searchParams.get('descripcion'), 'ibu evanol 400&x');
-  assert.equal(u.hostname, 'apib2b.delsud.com.ar');
-});
 
 test('API Oficial: esApiOficial detecta endpoint o usuario numérico sin @', () => {
   assert.equal(esApiOficial({ url: URL_API_OFICIAL, user: '0000010840' }), true);
@@ -146,68 +120,43 @@ test('catálogo: lectura según el manual y filtro por nombre sin tildes ni orde
   assert.deepEqual(filtrarCatalogoDds(c, '  '), []);
 });
 
-test('soloCodigos: solo la API oficial (cuenta numérica) busca únicamente por código', () => {
+test('soloCodigos: Del Sud (solo API oficial) busca únicamente por código', () => {
   assert.equal(delsud.soloCodigos({ user: '0000010840', url: '' }), true);
-  assert.equal(delsud.soloCodigos({ user: 'farmacia@correo.com', url: 'https://pedidos.delsud.com.ar/login' }), false);
 });
 
-// --- Modo combinado: API para códigos + portal web para nombres -------------------------------------------------
+// --- Login: solo con la API oficial -------------------------------------------------------------------------------
 import { crearPortalDelsud } from '../../src/infraestructura/portales/delsud.js';
 
-const RESPUESTA_WEB = { result: [
-  { productName: 'LOTRIAL 5 MG X 60  ', stock: [{ centroId: 'BSAS', disponible: 3 }] },
-  { productName: 'LOTRIAL 10 MG X 30', stock: [{ centroId: 'BSAS', disponible: 0 }], stockStatus: 'F' },
-] };
-
-test('combinado: los códigos van por la API y los nombres por el portal web', async () => {
-  const llamadasWeb = [];
-  const portal = crearPortalDelsud({ loginWeb: async sitio => { llamadasWeb.push(sitio); return { token: 'TOKEN-WEB', exp: Date.now() + 3_600_000 }; } });
-  const sitio = { id: 'delsud', user: '0000010840', pass: 'clave-api', url: 'https://pedidos.delsud.com.ar/login', webUser: 'farmacia@correo.com', webPass: 'clave-web' };
+test('login: con la API oficial arma la sesión Basic; los códigos van a obtenerStock', async () => {
+  const portal = crearPortalDelsud();
+  const sitio = { id: 'delsud', user: '0000010840', pass: 'clave-api', url: '' };
   const original = globalThis.fetch; const pedidos = [];
-  globalThis.fetch = async (url, opts) => {
-    pedidos.push({ url: String(url), auth: opts.headers.Authorization });
-    return String(url).includes('apib2b') ? new Response(JSON.stringify(RESPUESTA_WEB)) : new Response(JSON.stringify(REAL));
-  };
+  globalThis.fetch = async (url, opts) => { pedidos.push({ url: String(url), auth: opts.headers.Authorization }); return new Response(JSON.stringify(REAL)); };
   try {
     const ses = await portal.http.login(sitio);
-    assert.equal(llamadasWeb.length, 0);                                            // el login web no se pide hasta que hace falta
-    assert.equal((await portal.http.buscar(ses, '7793742004377')).length, 2);        // código -> API oficial (Basic)
+    assert.equal(ses.oficial, true);
+    assert.equal((await portal.http.buscar(ses, '7793742004377')).length, 2);
     assert.match(pedidos[0].auth, /^Basic /); assert.ok(pedidos[0].url.includes('obtenerStock'));
-
-    const r = await portal.http.buscar(ses, 'lotrial');                              // nombre -> portal web (Bearer)
-    assert.deepEqual(r.map(p => [p.nombre, p.stock]), [['LOTRIAL 5 MG X 60', 'Disponible'], ['LOTRIAL 10 MG X 30', 'Sin stock']]);
-    const web = pedidos.at(-1);
-    assert.ok(web.url.includes('apib2b.delsud.com.ar')); assert.equal(web.auth, 'Bearer TOKEN-WEB');
-    // para el login web se usan las credenciales web, JAMÁS el número de cliente de la API
-    assert.equal(llamadasWeb[0].user, 'farmacia@correo.com'); assert.equal(llamadasWeb[0].pass, 'clave-web');
-    await portal.http.buscar(ses, 'lotrial 10');
-    assert.equal(llamadasWeb.length, 1);                                            // la sesión web se reutiliza
   } finally { globalThis.fetch = original; reiniciarCatalogoDds(); }
 });
 
-test('combinado sin sesión web iniciada: el nombre cae al catálogo / aviso, y nunca se prueba el número de cliente en el login web', async () => {
-  const llamadasWeb = [];
-  const portal = crearPortalDelsud({ loginWeb: async sitio => { llamadasWeb.push(sitio); throw new Error('Sesión de Del Sud no iniciada: abrí scripts\\abrir-delsud.bat'); } });
-  const sitio = { id: 'delsud', user: '0000010840', pass: 'clave-api', url: 'https://pedidos.delsud.com.ar/login' };   // sin WEB_USER
-  const s = conServicio(url => url.endsWith('obtenerCatalogoProductos') ? { status: 403, body: { Message: 'Acceso denegado' } } : { body: REAL });
-  try {
-    const ses = await portal.http.login(sitio);
-    const e = await portal.http.buscar(ses, 'lotrial').catch(e => e);
-    assert.equal(e.soloCodigos, true);
-    assert.match(e.message, /abrir-delsud\.bat/);                                    // el aviso explica cómo habilitar el nombre
-    assert.equal(llamadasWeb[0].user, ''); assert.equal(llamadasWeb[0].pass, '');     // sin credenciales web -> sin intento de autologin
-    assert.equal(s.pedidos.filter(p => p.url.endsWith('obtenerStock')).length, 0);
-  } finally { s.restaurar(); }
+test('login: un usuario que es un correo (portal web) ya no se admite y el aviso explica qué poner', async () => {
+  const portal = crearPortalDelsud();
+  await assert.rejects(portal.http.login({ id: 'delsud', user: 'farmacia@correo.com', pass: 'x', url: 'https://pedidos.delsud.com.ar/login' }), /solo con la API oficial.*número de cliente/);
+  assert.equal(portal.manual, undefined);                                           // ya no hay ventana de inicio de sesión manual
+  assert.equal(portal.soloCodigos({}), true);
 });
 
-test('solo portal web (DELSUD_USER es un correo): funciona como antes, con sus credenciales', async () => {
-  const llamadasWeb = [];
-  const portal = crearPortalDelsud({ loginWeb: async sitio => { llamadasWeb.push(sitio); return { token: 'T', exp: Date.now() + 3_600_000 }; } });
-  const sitio = { id: 'delsud', user: 'farmacia@correo.com', pass: 'clave', url: 'https://pedidos.delsud.com.ar/login' };
-  assert.equal(portal.soloCodigos(sitio), false);
-  assert.equal(portal.manual, true);                                                // abrir-delsud.bat puede abrir la ventana
-  const ses = await portal.http.login(sitio);
-  assert.equal(ses.token, 'T'); assert.equal(llamadasWeb[0].user, 'farmacia@correo.com');
+test('por nombre, sin permiso de catálogo: el aviso ya no manda a iniciar sesión en el portal web', async () => {
+  const portal = crearPortalDelsud();
+  const s = conServicio(url => url.endsWith('obtenerCatalogoProductos') ? { status: 403, body: { Message: 'Acceso denegado' } } : { body: REAL });
+  try {
+    const ses = await portal.http.login({ id: 'delsud', user: '0000010840', pass: 'clave-api' });
+    const e = await portal.http.buscar(ses, 'lotrial').catch(e => e);
+    assert.equal(e.soloCodigos, true);
+    assert.doesNotMatch(e.message, /abrir-delsud|portal web/);
+    assert.equal(s.pedidos.filter(p => p.url.endsWith('obtenerStock')).length, 0);
+  } finally { s.restaurar(); }
 });
 
 test('buscarCodigos: varios códigos (barras y material) en UNA llamada, sin repetidos y solo con la API oficial', async () => {

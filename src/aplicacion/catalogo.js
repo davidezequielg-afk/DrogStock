@@ -11,7 +11,7 @@ export function cargarSitios(todos = false) {
     const c = credencialesDe(p.id);
     return {
       id: p.id, nombre: p.nombre,
-      url: c.url, user: c.user, pass: c.pass, webUser: c.webUser, webPass: c.webPass,
+      url: c.url, user: c.user, pass: c.pass,
       http: p.http,
       manual: p.manual,
       urlInicio: p.urlInicio,

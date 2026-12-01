@@ -7,7 +7,7 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { RAIZ } from '../../config/entorno.js';
 
-const PUERTOS = { suizo: 9331, asoprofarma: 9332, delsud: 9333 };
+const PUERTOS = { suizo: 9331, asoprofarma: 9332 };
 
 const EXES = {
   chrome: [

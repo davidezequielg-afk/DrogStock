@@ -2,7 +2,7 @@
 
 Datos que el dueño del proyecto pidió recordar:
 
-- **Del Sud ya usa la API oficial** (número de cliente + clave, sin `@` en `DELSUD_USER`). **No necesita captcha ni ventana de Chrome.** El portal web de Del Sud (con reCAPTCHA) es solo un respaldo opcional y no hace falta.
+- **Del Sud usa SOLO la API oficial** (número de cliente + clave, sin `@` en `DELSUD_USER`). **No tiene captcha ni inicio de sesión manual**: el dueño pidió sacar el portal web de Del Sud (ya no existe en el código; `abrir-delsud.bat` y `DELSUD_WEB_*` se eliminaron). Busca por código; por nombre usa el catálogo propio.
 - **Suizo** entra al portal web por HTTP con usuario y clave: sin navegador ni captcha. No hay API de Suizo en el código.
 - **Asoprofarma** es la única que necesita una persona para el captcha (ventana de Chrome/Edge en Windows); se busca una API oficial sin captcha. No se evade ningún captcha.
 - **Verificado por el dueño con `scripts/verificar-login`:** el login de Asoprofarma tiene **captcha** y además pide un **código por mail en cada ingreso nuevo** (no recuerda el navegador). Una persona inicia sesión una vez y después el programa renueva la sesión por HTTP; la pestaña Administración muestra cuánto dura cada sesión. No se automatiza el captcha ni el código del mail.

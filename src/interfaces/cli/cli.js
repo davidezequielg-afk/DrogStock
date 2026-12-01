@@ -14,7 +14,7 @@ const csv = filas => {
 async function abrir(args, nombres) {
   const { abrirVentanaManual } = await import('../../infraestructura/navegador/sesion-manual.js');
   const s = cargarSitios(true).find(s => nombres.includes(s.id) && s.manual);
-  if (!s) { console.log(`Uso: npm run abrir -- delsud   (disponibles: ${cargarSitios(true).filter(s => s.manual).map(s => s.id).join(', ') || 'ninguna'})`); return 1; }
+  if (!s) { console.log(`Uso: npm run abrir -- asoprofarma   (disponibles: ${cargarSitios(true).filter(s => s.manual).map(s => s.id).join(', ') || 'ninguna'})`); return 1; }
   if (!s.url) { console.log(`Falta ${s.id.toUpperCase()}_URL en el archivo .env.`); return 1; }
   const { yaAbierta } = await abrirVentanaManual(s, args.includes('--edge') ? 'msedge' : 'chrome');
   console.log(yaAbierta

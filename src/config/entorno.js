@@ -31,6 +31,5 @@ export const entorno = {
 export function credencialesDe(id) {
   const p = id.toUpperCase();
   const e = n => (process.env[`${p}_${n}`] || '').trim();
-  // WEB_USER / WEB_PASS: cuenta del portal web cuando, además, se usa una API con otro usuario (ej. Del Sud: API + portal).
-  return { url: e('URL'), user: e('USER'), pass: e('PASS'), webUser: e('WEB_USER'), webPass: e('WEB_PASS') };
+  return { url: e('URL'), user: e('USER'), pass: e('PASS') };
 }

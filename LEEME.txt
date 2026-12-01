@@ -19,7 +19,7 @@ INSTALACION (Windows 10/11)  -  todo se hace con setup.exe
 
 CONTENIDO DE LA CARPETA DE INSTALACION
   src\  public\          El programa
-  scripts\               iniciar.bat (uso local / pruebas) y abrir-delsud.bat / abrir-asoprofarma.bat
+  scripts\               iniciar.bat (uso local / pruebas) y abrir-asoprofarma.bat
                          (para iniciar sesion a mano en esas droguerias)
   instaladores\          Lugar para el instalador de Node.js (instalar sin internet)
   .env                   Configuracion (claves de las droguerias). NO compartir.
@@ -65,10 +65,10 @@ IMPORTANTE
 SI ALGO FALLA
   - La pagina no abre desde otra PC: revisar que el servidor este encendido y que
     el firewall tenga la regla "Stock Droguerias" (la crea el instalador).
-  - Del Sud con API (numero de cliente) busca por CODIGO. Para buscar por NOMBRE: ejecutar scripts\abrir-delsud.bat, entrar
-    con el correo del portal web de Del Sud y dejar esa ventana (solo hace falta una vez; la sesion se renueva sola).
-  - Del Sud / Asoprofarma sin datos: abrir scripts\abrir-delsud.bat o scripts\abrir-asoprofarma.bat
-    e iniciar sesion en esa ventana (solo hace falta cuando la sesion vence).
+  - Del Sud (API, numero de cliente) busca por CODIGO. Para buscar por NOMBRE: descargar su catalogo en la pestaña Productos.
+    Del Sud no necesita iniciar sesion a mano.
+  - Asoprofarma sin datos: abrir scripts\abrir-asoprofarma.bat e iniciar sesion en esa ventana (solo hace falta cuando la
+    sesion vence; el administrador tambien puede hacerlo con el boton de la pantalla).
   - Mensajes del servidor: archivo servidor.log en la carpeta de instalacion.
   - Cambiaste el .env o actualizaste el programa: REINICIAR el servidor (reiniciar la PC, o en el Programador de tareas
     ejecutar de nuevo "Stock Droguerias"). Mientras no se reinicie sigue usando el codigo anterior; el administrador ve

@@ -7,18 +7,18 @@ Droguerías soportadas:
 | Droguería | Cómo se consulta | Estado |
 |---|---|---|
 | **Suizo Argentina** | Directo por HTTP (inicio de sesión automático) | Funciona |
-| **Droguería del Sud** | Dos modos. Con **número de cliente y clave** (`DELSUD_USER` sin `@`; no hace falta `DELSUD_URL`) usa la **API oficial** de DDS por HTTP, sin ventana ni captcha: **busca por código de barras o de material, no por nombre** (ver abajo). Con **correo** usa el portal web: el login (reCAPTCHA) se hace **una vez** en una ventana y después la sesión se renueva por HTTP | Funciona |
+| **Droguería del Sud** | **API oficial** de DDS por HTTP con **número de cliente y clave** (`DELSUD_USER` sin `@`; no hace falta `DELSUD_URL`): sin ventana, sin captcha y sin inicio de sesión manual. **Busca por código de barras o de material, no por nombre** (ver abajo) | Funciona |
 | **Asoprofarma** | Igual que Del Sud (catálogo completo + stock por troquel) | Funciona |
 
-### Droguerías con login por captcha: Asoprofarma (y el portal web de Del Sud, que es opcional)
+### Droguería con login por captcha: Asoprofarma
 
 Su login tiene verificación anti-robots (reCAPTCHA), por eso la app **no inicia sesión por HTTP** ni evade el captcha: el login lo hace siempre una ventana de navegador real. Pero **solo hace falta una vez**; después todo es HTTP, sin ventana:
 
 1. **Login (una vez)**: una ventana de Chrome o Edge inicia sesión. Hay dos formas:
-   - **A mano**: `scripts\abrir-delsud.bat` / `scripts\abrir-asoprofarma.bat` (o `npm run abrir -- delsud`) abre la ventana y vos entrás.
+   - **A mano**: `scripts\abrir-asoprofarma.bat` (o `npm run abrir -- asoprofarma`) abre la ventana y vos entrás.
    - **Automática (opcional)**: con `AUTOLOGIN_MANUAL=true` y `<ID>_USER` / `<ID>_PASS` en el `.env`, si no hay sesión la app hace **un solo intento** con un perfil limpio. Si el portal lo rechaza, no reintenta hasta reiniciar el servidor (para no bloquear la cuenta) y hay que entrar a mano.
 2. **Se guarda el token de renovación** en `datos/<id>.json` (**tan sensible como una contraseña**; está en `.gitignore`) y la ventana se cierra.
-3. **Renovación por HTTP**: es el mecanismo estándar OIDC (`refresh_token`) que usan las propias páginas. El servidor del portal ata el token al `User-Agent` del navegador que inició sesión (se guarda y se reenvía) y entrega un token **nuevo en cada uso** (se guarda siempre el último). Los tokens de acceso duran ~6 min (Asoprofarma) y 60 min (Del Sud); el servidor los renueva solo.
+3. **Renovación por HTTP**: es el mecanismo estándar OIDC (`refresh_token`) que usan las propias páginas. El servidor del portal ata el token al `User-Agent` del navegador que inició sesión (se guarda y se reenvía) y entrega un token **nuevo en cada uso** (se guarda siempre el último). Los tokens de acceso duran ~6 min en Asoprofarma; el servidor los renueva solo.
 4. **Búsqueda**: directo a la API del portal, en paralelo y en milisegundos.
 
 La ventana solo vuelve a abrirse si el token de renovación deja de servir (vencido o anulado). Verificado: después de 7 minutos sin uso, la renovación sigue funcionando y el arranque tarda ~1 s sin ninguna ventana. En Asoprofarma el stock es **Disponible / Sin stock** (la pantalla lo muestra como "Normal" / "Falta") y la búsqueda es por nombre, presentación, código de barras o troquel (no por droga).
@@ -130,7 +130,6 @@ Copiá `.env.example` como `.env`. **Nunca lo subas al repositorio** (ya está e
 | `<ID>_USER` / `<ID>_PASS` | Usuario y contraseña de la droguería. |
 | `ACTIVAS` | Droguerías que usa la consola (la pantalla web ofrece todas). |
 | `FALTANTES_MINUTOS` | Cada cuántos minutos se revisa solo el stock de los productos en falta (10 por defecto; `0` lo desactiva). |
-| `DELSUD_WEB_USER` / `DELSUD_WEB_PASS` | Cuenta del portal web de Del Sud (correo y clave), cuando `DELSUD_USER` es el número de cliente de la API. Opcional: solo se usan para entrar solo con `AUTOLOGIN_MANUAL`. |
 | `AUTOLOGIN_MANUAL` | Con `true`, si no hay sesión en Del Sud / Asoprofarma se hace un solo intento de entrar con `<ID>_USER` / `<ID>_PASS`. |
 | `PORT` / `HOST` | Puerto (3000) y dirección de escucha. `HOST=127.0.0.1` limita a la propia PC. |
 
@@ -219,10 +218,9 @@ npm test                                   # pruebas
 ## Limitaciones
 
 - **Del Sud con la API oficial no busca por nombre** (la API de stock de DDS solo entiende códigos), así que para buscar por nombre la app usa, en este orden:
-  1. el **portal web de Del Sud** (cuenta con correo), si hay una sesión iniciada: ejecutá una vez `scripts\abrir-delsud.bat`, entrá con tu correo y dejá la ventana (la sesión se renueva sola por HTTP). Los códigos siguen yendo por la API. Si querés que la app pueda entrar sola, agregá `DELSUD_WEB_USER` y `DELSUD_WEB_PASS` (con `AUTOLOGIN_MANUAL=true`);
-  2. el **catálogo de DDS** (`ObtenerCatalogoProductos`), si DDS lo habilita en tu cuenta: la app lo detecta sola (si no hay permiso responde "Acceso denegado" y no insiste por 6 horas);
-  3. los **códigos de barras que encuentran las otras droguerías** (por ejemplo Asoprofarma, que trae el código de cada producto);
-  4. si nada de eso es posible, un aviso que lo explica.
+  1. el **catálogo de DDS** (`ObtenerCatalogoProductos`), si DDS lo habilita en tu cuenta: la app lo detecta sola (si no hay permiso responde "Acceso denegado" y no insiste por 6 horas);
+  2. los **códigos de barras que encuentran las otras droguerías** (por ejemplo Asoprofarma, que trae el código de cada producto);
+  3. si nada de eso es posible, un aviso que lo explica.
 
 - Los portales informan si hay o no stock (Suizo además "Poco stock"), no cantidades exactas.
 - La búsqueda por nombre de Suizo coincide con el nombre comercial del producto, no con la droga (para medicamentos, buscá por marca o por código).
@@ -245,7 +243,7 @@ Están en `test/`, ordenadas por tema: `dominio/` (reglas puras), `portales/` (l
 | `build-setup\generar-setup.bat` | Genera `setup.exe` (doble clic; necesita Windows y Node.js). |
 | `scripts\iniciar.bat` | Inicia el servidor y abre la pantalla (uso local). |
 | `scripts\servidor-oculto.vbs` | Arranca el servidor sin ventana (lo usa la tarea de inicio de Windows). |
-| `scripts\abrir-delsud.bat`, `scripts\abrir-asoprofarma.bat` | Abren la ventana para iniciar sesión a mano en esas droguerías. |
+| `scripts\abrir-asoprofarma.bat` | Abre la ventana para iniciar sesión a mano en Asoprofarma. |
 | `.env.example` | Plantilla de configuración. |
 
 ## Licencia
