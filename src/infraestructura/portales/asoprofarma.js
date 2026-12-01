@@ -162,7 +162,7 @@ export const asoprofarma = {
   id: 'asoprofarma',
   nombre: 'Asoprofarma',
   manual: true, // las credenciales del .env son opcionales (la sesión puede iniciarla una persona)
-  urlPredeterminada: APP, // si ASOPROFARMA_URL queda vacía en el .env
+  urlPredeterminada: 'https://id.asoprofarma.com.ar/login', // página de login (la indicó el dueño); se usa si ASOPROFARMA_URL queda vacía en el .env
   urlInicio: APP + '/', // la aplicación está en otro dominio que el login (id.asoprofarma.com.ar)
   http: { login, buscar, catalogoProductos },
 };

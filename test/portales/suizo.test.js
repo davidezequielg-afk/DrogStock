@@ -47,7 +47,7 @@ test('sin URL en el .env (instalación con setup.exe) cada portal usa su direcci
   try {
     const sitios = Object.fromEntries(cargarSitios(true).map(s => [s.id, s]));
     assert.match(sitios.suizo.url, /^https:\/\/web1\.suizoargentina\.com\/login$/);
-    assert.match(sitios.asoprofarma.url, /^https:\/\/socios-ng\.asoprofarma\.com\.ar/);
+    assert.equal(sitios.asoprofarma.url, 'https://id.asoprofarma.com.ar/login');
     assert.equal(sitioConfigurado(sitios.suizo), true);
     assert.equal(sitioConfigurado(sitios.asoprofarma), true);      // antes decía «FALTA completar en .env: ASOPROFARMA_URL»
   } finally {
