@@ -585,3 +585,20 @@
 .faltas-tabla .vacio { text-align: center; color: var(--mut) }
 .f-celda { display: inline-flex; align-items: center; gap: 8px; cursor: pointer }
 .f-celda .chip { font-size: .8125rem; padding: 3px 12px; white-space: nowrap }
+
+/* ── Stock: una línea por producto, un recuadro de color por droguería ───────────────────────────── */
+.stock-tabla table { min-width: 560px }
+.stock-tabla .f-estado { white-space: nowrap }
+.stock-tabla .f-estado .add { margin-left: 8px }
+.f-nada { color: var(--mut); padding-left: 10px }
+
+/* Celular: la tabla de stock entra en la pantalla (el botón «+ Pedir» pasa debajo del estado). */
+@media (max-width: 640px) {
+  .stock-tabla table { min-width: 0 }
+  .stock-tabla th, .stock-tabla td { padding: 8px 4px }
+  .stock-tabla th { font-size: .6875rem }
+  .stock-tabla .f-prod { min-width: 0; font-size: .8125rem }
+  .stock-tabla .f-estado { white-space: normal }
+  .stock-tabla .f-estado .chip { font-size: .6875rem; padding: 2px 7px }
+  .stock-tabla .f-estado .add { display: block; margin: 4px 0 0; padding: 2px 8px; font-size: .6875rem }
+}
