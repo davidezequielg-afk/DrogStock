@@ -275,6 +275,8 @@ El administrador tiene una pestaña **Administración** donde elige, para **Enca
 
 Al enviar un pedido se muestra su número en «Mis pedidos». Mientras todas sus droguerías estén pendientes, lo puede **cancelar** quien lo pidió o quien resuelve pedidos (queda registrado). La lista tiene filtros por estado, usuario y texto (producto, nota o número), muestra 20 y carga más con «Mostrar más». Cada producto indica si su stock es «al pedir» o cuándo se vio, y avisa si el mismo código de barras está pedido en otra droguería.
 
-## Verificar si un login pide captcha
+## Verificar si un login pide captcha o un código por mail
 
-`scripts\verificar-login.bat` (o `node scripts/verificar-login.js`) pregunta la URL del login, el usuario y la clave, abre una ventana y hace **un solo intento** de entrar, como lo haría una persona. Informa si la página tiene captcha y si se pudo entrar sola. No resuelve ni evade ningún captcha: si aparece, lo dice y espera (hasta 90 s) a que lo resuelvas vos en la ventana. Necesita Chrome o Edge instalado.
+`scripts\verificar-login.bat` (o `node scripts/verificar-login.js`) pregunta la URL del login, el usuario y la clave, abre una ventana y hace **un solo intento** de entrar, como lo haría una persona. Informa si la página tiene captcha, si pidió un **código por mail** y si se pudo entrar. No resuelve ni evade nada: si aparece un captcha o el pedido de código, espera (5 minutos por defecto, `--espera=600` para más) a que lo completes vos en la ventana, y al terminar la deja abierta 60 s más (`--cierre=`).
+
+El navegador de la prueba se guarda en `perfiles/verificacion`. **Repetí la prueba con el mismo perfil**: si la segunda vez no pide el código, el portal recuerda el navegador (el código se pide una sola vez); si lo pide de nuevo, lo pide en cada ingreso. Necesita Chrome o Edge instalado.
