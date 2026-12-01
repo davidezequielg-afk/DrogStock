@@ -16,8 +16,6 @@ export const entorno = {
   // Clave compartida OPCIONAL para toda la pantalla (como antes). Aparte, pedir exige iniciar sesión con usuario propio.
   accesoUsuario: process.env.ACCESO_USUARIO || 'stock',
   accesoClave: process.env.ACCESO_CLAVE || '',
-  // Cada cuántos minutos se vuelve a consultar el stock de los productos en falta (0 = no revisar solo).
-  faltantesMinutos: Math.max(0, Number.isFinite(Number(process.env.FALTANTES_MINUTOS || 10)) ? Number(process.env.FALTANTES_MINUTOS || 10) : 10),
   // Administrador inicial (solo se usa si todavía no hay usuarios).
   adminUsuario: (process.env.ADMIN_USUARIO || 'admin').trim().toLowerCase(),
   adminClave: process.env.ADMIN_CLAVE || '',

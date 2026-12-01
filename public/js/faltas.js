@@ -26,7 +26,7 @@ function pintarFaltas(mensaje) {
       const bytes = new Uint8Array(await f.arrayBuffer());
       let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
       v.innerHTML = '<div class="carga"><span class="spin"></span>Buscando cada producto en las droguerías…</div>';
-      const r = await api('/api/importar/buscar', { archivo: btoa(bin), nombre: f.name });
+      const r = await api('/api/faltas/buscar', { archivo: btoa(bin), nombre: f.name });
       ultimaFaltas = { r, nombre: f.name };
       tablaFaltas();
     } catch (e) { v.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }

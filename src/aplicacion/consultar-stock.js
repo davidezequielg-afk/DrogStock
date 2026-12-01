@@ -1,5 +1,5 @@
 // CAPA APLICACIÓN: caso de uso principal. Consulta el stock de varios productos en varias droguerías.
-import { normalizarEan } from '../dominio/exportacion.js';
+import { normalizarEan } from '../dominio/codigo-barras.js';
 import { filaProducto, filaSinResultados, filaAviso, filaError, faltantesDeConfiguracion, esCodigo } from '../dominio/resultado.js';
 import { sesionDe, descartarSesion } from './sesiones.js';
 
@@ -38,7 +38,7 @@ async function conTope(lista, limite, fn) {
 function avisoSinCodigos(q, avisoDelPortal, estadoIndice) {
   if (!estadoIndice) return avisoDelPortal;
   if (!estadoIndice.catalogo && !estadoIndice.lista) {
-    return `Del Sud (API) solo busca por código de barras, y todavía no hay con qué traducir "${q}" a un código. Un encargado puede: cargar el catálogo (pestaña Productos → «Cargar catálogo de Asoprofarma»), importar sus archivos de productos (Pedidos recibidos → Importar → «Solo agregar a la lista de productos»). Mientras tanto, buscá por código de barras.`;
+    return `Del Sud (API) solo busca por código de barras, y todavía no hay con qué traducir "${q}" a un código. El administrador puede descargar el catálogo de Del Sud o cargar el de Asoprofarma (pestaña Productos). Mientras tanto, buscá por código de barras.`;
   }
   return `No encontré "${q}" en el catálogo cargado ni en la lista de productos, así que no se pudo buscar en Del Sud. Probá con otra parte del nombre, o buscalo por código de barras.`;
 }

@@ -4,7 +4,7 @@
 //    códigos de barras de esta lista y esos códigos se consultan en la droguería;
 //  - ver de un vistazo el estado de lo que la farmacia suele comprar, y actualizarlo (por código de barras) cuando se quiera.
 import { clasificarStock } from '../dominio/resultado.js';
-import { normalizarEan } from '../dominio/exportacion.js';
+import { normalizarEan } from '../dominio/codigo-barras.js';
 import { buscarEnTodas } from './faltas.js';
 
 export const MAX_PRODUCTOS = 20000;

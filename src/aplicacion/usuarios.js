@@ -1,7 +1,7 @@
 // CAPA APLICACIÓN: usuarios y claves. Las claves se guardan con scrypt (nunca en texto plano).
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { ROLES, normalizarUsuario, errorDeUsuario, errorDeClave } from '../dominio/pedido.js';
+import { ROLES, normalizarUsuario, errorDeUsuario, errorDeClave } from '../dominio/usuario.js';
 
 const derivar = promisify(scrypt);
 

@@ -4,8 +4,6 @@ import http from 'node:http';
 import { crearCatalogoExterno, cargarCatalogoDeDrogueria } from '../../src/aplicacion/catalogo-externo.js';
 import { asoprofarma } from '../../src/infraestructura/portales/asoprofarma.js';
 import { crearUsuarios } from '../../src/aplicacion/usuarios.js';
-import { crearPedidos } from '../../src/aplicacion/pedidos.js';
-import { crearFaltantes } from '../../src/aplicacion/faltantes.js';
 import { crearProductos } from '../../src/aplicacion/productos.js';
 import { crearSesiones, crearLimite } from '../../src/interfaces/web/auth.js';
 import { crearManejador } from '../../src/interfaces/web/rutas.js';
@@ -67,14 +65,14 @@ test('cargarCatalogoDeDrogueria: usa la droguería que lo ofrece y avisa si no h
 
 test('HTTP: cualquiera busca por nombre en una droguería de solo códigos gracias al catálogo; cargarlo es solo del encargado', async () => {
   const usuarios = crearUsuarios(memoria());
-  await usuarios.crear({ usuario: 'enc', clave: '3333', rol: 'encargado' });
+  await usuarios.crear({ usuario: 'enc', clave: '3333', rol: 'admin' });
   await usuarios.crear({ usuario: 'ana', clave: '1111' });
   const catalogoExterno = crearCatalogoExterno(memoria());
   const consultadas = [];
   const delSud = { id: 'dsx', nombre: 'Del Sud', url: 'x', user: '1', pass: 'p', soloCodigos: true, http: { login: async () => ({}),
     buscar: async (_s, q) => { consultadas.push(q); if (!/^\d{5,}$/.test(q)) throw Object.assign(new Error('solo por código'), { soloCodigos: true });
       return CAT.some(p => p.ean === q) ? [{ nombre: `DDS ${q.slice(-5)}`, stock: 'Disponible', ean: q }] : []; } } };
-  const manejar = crearManejador({ usuarios, pedidos: crearPedidos(memoria()), faltantes: crearFaltantes(memoria()), productos: crearProductos(memoria()), catalogoExterno,
+  const manejar = crearManejador({ usuarios, productos: crearProductos(memoria()), catalogoExterno,
     sesiones: crearSesiones(), limite: crearLimite(), sitios: () => [delSud], cargarCatalogo: async () => catalogoExterno.cargar({ items: CAT, origen: 'Asoprofarma' }) });
   const srv = http.createServer(manejar);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
@@ -87,7 +85,7 @@ test('HTTP: cualquiera busca por nombre en una droguería de solo códigos graci
   try {
     const [enc, ana] = [await login('enc', '3333'), await login('ana', '1111')];
     const buscar = (cookie) => pedir('/api/stock', { cookie, cuerpo: { productos: ['lotrial'], sitios: ['dsx'] } });
-    assert.match((await buscar()).body.filas[0].stock, /Cargar catálogo de Asoprofarma/);   // antes de cargar: dice qué hacer
+    assert.match((await buscar()).body.filas[0].stock, /cargar el de Asoprofarma/);   // antes de cargar: dice qué hacer
     assert.equal((await pedir('/api/productos/catalogo', { cookie: ana, cuerpo: {} })).status, 403);
     assert.equal((await pedir('/api/productos/catalogo', { cookie: ana })).status, 403);
     assert.equal((await pedir('/api/productos/catalogo', { cookie: enc, cuerpo: {} })).body.total, 4);

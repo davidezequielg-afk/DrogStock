@@ -2,9 +2,8 @@
 
 function ver(v, mensaje) {
   for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', t.dataset.v === v);
-  for (const [id, nombre] of [['vStock', 'stock'], ['vFaltas', 'faltas'], ['vPedidos', 'pedidos'], ['vProductos', 'productos'], ['vUsuarios', 'usuarios'], ['vAdmin', 'admin']]) $(id).hidden = nombre !== v;
+  for (const [id, nombre] of [['vStock', 'stock'], ['vFaltas', 'faltas'], ['vProductos', 'productos'], ['vUsuarios', 'usuarios'], ['vAdmin', 'admin']]) $(id).hidden = nombre !== v;
   if (v === 'faltas') pintarFaltas();
-  if (v === 'pedidos') pintarPedidos(mensaje).catch(e => { $('vPedidos').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
   if (v === 'productos') pintarProductos().catch(e => { $('vProductos').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
   if (v === 'admin') pintarAdministracion().catch(e => { $('vAdmin').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
   if (v === 'usuarios') pintarUsuarios().catch(e => { $('vUsuarios').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
@@ -21,16 +20,13 @@ api('/api/yo').then(u => {
   const conSesion = Boolean(u.usuario);
   $('entrar').hidden = conSesion;
   $('saludo').hidden = $('salir').hidden = !conSesion;
-  $('tabPedidos').hidden = !conSesion;
   if (!conSesion) return;
   $('nombreUsuario').textContent = u.usuario;
   $('tabUsuarios').hidden = u.rol !== 'admin';
   $('tabAdmin').hidden = u.rol !== 'admin';
   const P = u.permisos || {};
-  $('tabFaltas').hidden = !P.exportar; // la lista de faltas es para quien importa archivos (encargados y admin)
-  $('tabProductos').hidden = !P.productos;
-  $('tabPedidos').hidden = !(P.verTodos || P.resolver || P.exportar || P.faltantes);
-  $('tabPedidos').textContent = P.verTodos ? 'Pedidos recibidos' : 'Mis pedidos';
+  $('tabFaltas').hidden = !P.faltas; // la lista de faltas la ve quien el administrador habilite
+  $('tabProductos').hidden = u.rol !== 'admin'; // la lista de productos y los catálogos son solo del administrador
   conectarEnVivo();
   // El servidor avisa al administrador si se reemplazaron archivos del programa y sigue corriendo con el código anterior.
   if (u.reiniciar) {

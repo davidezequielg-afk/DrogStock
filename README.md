@@ -29,7 +29,7 @@ La ventana solo vuelve a abrirse si el token de renovación deja de servir (venc
 
 - Busca por **nombre** o por **código** (códigos de barras, troquel o código de droguería: cualquier número de 5 o más dígitos).
 - Varios productos a la vez (separados por coma), consultados en paralelo.
-- Muestra el stock con las mismas etiquetas en todas las droguerías: **Disponible / Poco stock / Sin stock** (Suizo informa Si / Pocos / No y se traduce), y un filtro "Solo con stock".
+- Muestra cada producto en **una línea**, con un recuadro de color por droguería (Suizo, Del Sud y, al final, Asoprofarma). Etiquetas iguales en todas: **Disponible / Poco stock / Sin stock** (Suizo informa Si / Pocos / No y se traduce), y un filtro "Solo con stock".
 - Búsquedas rápidas: reutiliza la sesión iniciada en el portal (entre 0,05 y 1,2 s por búsqueda); el servidor arranca en ~2 s sin abrir ninguna ventana.
 - Funciona en red: un servidor, varias PCs usándolo desde el navegador, con clave de acceso opcional.
 - También disponible por consola, con exportación a CSV.
@@ -44,20 +44,21 @@ src/
 │   └── entorno.js
 ├── dominio/           Reglas puras y formas de datos. No depende de nada externo.
 │   ├── resultado.js       (filas de resultado, clasificación del stock, esCodigo)
-│   ├── pedido.js          (roles, estados, validación de usuarios y de renglones de pedido)
-│   ├── exportacion.js     (formato de archivo de pedido de cada droguería y su nombre)
-│   └── importacion.js     (lectura de esos archivos, con sus codificaciones)
+│   ├── usuario.js         (roles y validación de usuarios y claves)
+│   ├── permisos.js        (qué puede ver cada rol)
+│   ├── codigo-barras.js   (normalizar un código de barras)
+│   └── importacion.js     (lectura del archivo de faltas, con sus codificaciones)
 ├── aplicacion/        Casos de uso: orquesta, no sabe de HTTP ni de HTML.
 │   ├── catalogo.js        (portales + credenciales = "sitios")
 │   ├── consultar-stock.js (consulta N productos en M droguerías)
 │   ├── sesiones.js        (caché y renovación de sesiones)
 │   ├── usuarios.js        (usuarios y claves con scrypt)
-│   ├── pedidos.js         (pedidos, quién los pidió, exportación)
-│   ├── faltantes.js       (seguimiento de productos en falta)
-│   ├── seguimiento.js     (revisión automática de los faltantes)
+│   ├── permisos.js        (permisos por rol)
+│   ├── historial-sesiones.js (cuánto dura cada sesión de Asoprofarma)
+│   ├── productos.js, catalogo-dds.js, catalogo-externo.js (lista de productos y catálogos)
 │   └── faltas.js          (una lista de productos buscada en todas las droguerías)
 ├── infraestructura/   Todo lo que toca el exterior.
-│   ├── almacen/           Archivos JSON en datos/ (usuarios, pedidos, sesiones)
+│   ├── almacen/           Archivos JSON en datos/ (usuarios, permisos, sesiones)
 │   ├── http/              Cliente HTTP con cookies
 │   ├── oidc/              Renovación de sesión (Del Sud, Asoprofarma)
 │   ├── navegador/         Ventana de Chrome/Edge solo para iniciar sesión con captcha
@@ -71,12 +72,12 @@ src/
 public/                Pantalla web, sin dependencias
 ├── index.html, login.html
 ├── css/estilos.css
-└── js/                    comun, stock, pedido, pedidos, usuarios, envivo, inicio (se cargan en ese orden)
+└── js/                    comun, stock, sesiones, faltas, usuarios, administracion, productos, envivo, inicio (se cargan en ese orden)
 scripts/               Scripts de Windows que se instalan junto al programa (iniciar, abrir-*, servidor-oculto)
 build-setup/           Cómo se arma el instalador setup.exe (build-setup.ps1, instalar.ps1, generar-setup.bat)
 instaladores/          Lugar para el instalador de Node.js (para instalar sin internet)
-test/                  Pruebas automáticas (node:test), por tema: dominio/, portales/, pedidos/, web/
-datos/                 Se crea solo al usar la app: usuarios, pedidos y sesiones (no se sube a git)
+test/                  Pruebas automáticas (node:test), por tema: dominio/, portales/, pedidos/ (lista de faltas, productos, catálogos, sesiones) y web/
+datos/                 Se crea solo al usar la app: usuarios, permisos, productos y sesiones (no se sube a git)
 ```
 
 Flujo de una búsqueda:
@@ -129,55 +130,30 @@ Copiá `.env.example` como `.env`. **Nunca lo subas al repositorio** (ya está e
 | `<ID>_URL` | Página de login de la droguería (`SUIZO_URL`, `ASOPROFARMA_URL`...). |
 | `<ID>_USER` / `<ID>_PASS` | Usuario y contraseña de la droguería. |
 | `ACTIVAS` | Droguerías que usa la consola (la pantalla web ofrece todas). |
-| `FALTANTES_MINUTOS` | Cada cuántos minutos se revisa solo el stock de los productos en falta (10 por defecto; `0` lo desactiva). |
 | `AUTOLOGIN_MANUAL` | Con `true`, si no hay sesión en Del Sud / Asoprofarma se hace un solo intento de entrar con `<ID>_USER` / `<ID>_PASS`. |
 | `PORT` / `HOST` | Puerto (3000) y dirección de escucha. `HOST=127.0.0.1` limita a la propia PC. |
 
-## Pedidos y usuarios
+## Usuarios, permisos y lista de faltas
 
-**Ver el stock no requiere usuario.** Los pedidos los arma el encargado o el administrador **importando un archivo** (formatos de Suizo, Del Sud y Asoprofarma); no hay carrito ni botón de pedir.
+**Ver el stock no requiere usuario.** El programa no tiene pedidos: solo consulta el stock, muestra la lista de faltas y administra usuarios.
 
-1. Un pedido se crea al **importar un archivo** (pestaña *Pedidos recibidos*): queda guardado con **quién lo importó** y cuándo (`datos/pedidos.json`) y enseguida se consulta el stock de cada producto. La app **no envía nada** a las droguerías por sí sola.
-2. El admin/encargado ve en **Pedidos recibidos** quién pidió qué, por droguería, y puede **exportar** el pedido, marcarlo como **cargado a mano** en el portal, **Rechazar** o **Marcar como enviado** cuando termina el pedido en el portal.
-3. Al iniciar sesión, el **administrador** ve una pestaña **Usuarios** para crear usuarios eligiendo su rol, cambiarles el nombre o la clave, desactivarlos o eliminarlos. Las claves son de **4 números** y se guardan con scrypt. **Usuarios de la versión anterior** (claves de 6 números, `datos/usuarios.json`): no hace falta tocarlos. Entran escribiendo los **primeros 4 números** de su clave (sin los últimos 2) —o la clave completa de siempre— y desde ese momento su clave es de 4 números. Como las claves se guardan mezcladas (hash) y no se pueden recortar, la app reconoce ese caso probando las 100 posibilidades de los últimos 2 dígitos; la primera vez tarda ~1 s. Una clave anterior que no sea de 6 números sigue sirviendo tal cual hasta que el administrador la cambie. Al renombrar a un usuario, sus pedidos anteriores pasan a mostrar el nombre nuevo; al eliminarlo, sus pedidos se conservan.
-
-| Rol | Puede |
-|---|---|
-| **Usuario** | Consultar el stock. |
-| **Encargado** | Lo anterior, y importar archivos de pedido y de faltas, ver los pedidos, exportarlos a archivo, y marcarlos como cargados, enviados o rechazados. |
-| **Administrador** | Todo lo del encargado, y administrar usuarios. |
+- **Usuarios** (solo administrador): pestaña **Usuarios** para crear usuarios eligiendo su rol, cambiarles el nombre o la clave, desactivarlos o eliminarlos. Las claves son de **4 números** y se guardan con scrypt. **Usuarios de la versión anterior** (claves de 6 números) entran con su clave de siempre o con las primeras 4 cifras, y pasan solos a 4.
+- **Roles**: **Administrador** (todo: usuarios, Administración, la pestaña Productos y los botones de servidor), **Encargado** y **Usuario** (consultan el stock; usan la lista de faltas solo si el administrador lo habilita).
+- **Administración** (solo administrador): el permiso **Lista de faltas** se activa o se quita por rol. La **lista de productos y los catálogos** son siempre solo del administrador (aparece como «Solo admin»). Se guarda en `datos/permisos.json`.
+- **Lista de faltas**: pestaña para quien tiene el permiso. Se importa un archivo de faltas (formato de Suizo: código de barras + nombre + cantidad; se acepta aunque se llame `faltas2.pdf`) y se busca **cada producto por código de barras en todas las droguerías**. El resultado es una tabla de **una línea por producto**, con un recuadro de color por droguería: verde = Disponible, amarillo = Poco stock, rojo = Sin stock, gris = No aparece o Sin datos (si una droguería no se pudo consultar, se avisa arriba). Tiene un filtro (todos / solo los que hay en alguna / solo los que no hay en ninguna). Es solo para **mirar**: no crea pedidos ni hay casillas.
 
 El **instalador** (`setup.exe`) tiene una página *Administrador del sistema* donde se crea el primer administrador; en disco queda solo el hash de su clave (`src/crear-admin.js`). Si se reinstala sobre una carpeta que ya tiene usuarios, se conservan.
 
-### Exportar pedidos y productos en falta
+### Lista propia de productos (solo administrador)
 
-Solo para **encargados y administradores**, en la pestaña *Pedidos recibidos*:
+Pestaña **Productos**: una lista con el **código de barras**, el nombre y el **último estado en cada droguería** de los productos que usa la farmacia (`datos/productos.json`).
 
-- **Exportar pendientes**: genera un archivo de texto por droguería (Suizo, Del Sud, Asoprofarma) con todo lo pendiente, sumando cantidades por código de barras, listo para subir al portal. También hay *Exportar este pedido* en cada droguería de un pedido. El formato sale de los archivos de ejemplo de cada droguería (46 caracteres por línea, saltos CRLF):
-  - Del Sud y Asoprofarma: código de barras (13) + cantidad (3, a la derecha) + nombre (30).
-  - Suizo: código de barras (13) + nombre (30) + cantidad (3, con ceros).
-  - Cada archivo se descarga con el nombre que espera su portal: **`DDS.txt`** (Del Sud), **`pedido.txt`** (Asoprofarma) y **`pedsec`** (Suizo, sin extensión). Siempre es el mismo nombre; si ya hay uno en la carpeta de descargas, el navegador le agrega "(1)".
-  - Los nombres se exportan sin tildes (los ejemplos mezclan codificaciones); el producto se identifica por el código de barras.
-- **Importar pedido** (también solo encargados y administradores): *Importar pedido* lee un archivo con el mismo formato de cada droguería (reconoce la droguería por el nombre `DDS.txt`, `pedido.txt` o `pedsec`) (por ejemplo el que genera el sistema de la farmacia), muestra primero qué se va a cargar y qué líneas tienen error, y al confirmar crea un pedido a nombre de quien importa. Entiende las codificaciones de los archivos de ejemplo (tildes y "ñ"), avisa si se eligió la droguería equivocada y no importa las líneas inválidas. Como el archivo trae el código de barras, lo importado ya se puede volver a exportar. Máximo 500 productos por pedido y 600 KB por archivo.
-- **Lista de faltas en todas las droguerías**: en *Importar pedido*, la opción **Lista de faltas (formato Suizo)** (se elige sola si el archivo se llama `faltas…`, aunque termine en `.pdf`) lee el archivo con el formato de Suizo y busca **cada producto por código de barras en las tres droguerías**. Muestra una tabla con dónde aparece y con qué estado (Disponible / Poco stock / Sin stock / No aparece), y permite tildar de qué droguería agregar cada uno (con la cantidad editable; *Marcar la primera con stock* lo hace de una vez). Lo tildado se crea como un pedido a tu nombre, listo para **Exportar pendientes**; si se agrega algo sin stock, queda en el seguimiento de productos en falta. Hasta 150 productos por lista. Si una droguería no responde (por ejemplo, sin sesión iniciada) se avisa y no se insiste producto por producto. Tiene que ser un archivo de texto: un PDF de verdad no se puede leer.
-- **Código de barras**: el archivo lo necesita. Se completa solo en Asoprofarma y cuando se buscó por código de barras y salió un único producto; si falta, el encargado lo escribe en el pedido. Los productos sin código **no se exportan** (se avisa cuáles) y no se inventa ningún código.
-- **Seguimiento en vivo**: el servidor vuelve a consultar solo el stock de lo que está en falta cada `FALTANTES_MINUTOS` minutos (10 por defecto; `0` lo desactiva) y no hace nada si no hay nada en seguimiento. Las pantallas abiertas se actualizan al instante, sin recargar, y muestran un aviso emergente cuando entra un pedido nuevo o aparece stock (al encargado y a quien lo pidió). Si el stock vuelve a faltar, el producto vuelve a *En falta*. Una revisión que se cuelga se abandona a los 2 minutos.
-- **Disponibilidad en vivo de un producto en falta**: en *Productos en falta*, cada producto muestra **el estado ahora en cada droguería** (no solo donde faltó) y un aviso verde «✓ Hay stock en Del Sud» si en otra sí hay. Mientras esa pantalla está abierta se consulta sola cada 30 segundos (la hace el encargado/admin y todos ven lo guardado; si hay varias pantallas, comparten la misma consulta de 15 s). Hace falta el **código de barras** del producto para ver las otras droguerías (si no lo tiene, se puede escribir en la tarjeta); sin él solo se sigue su droguería, para no confundir productos. Una droguería que no responde aparece como «Sin datos» con el motivo.
-- **Productos en falta**: lo que se pide sin stock pasa a la sección *Productos en falta* (también se puede agregar a mano con el botón *En falta*). Un mismo producto pedido por varias personas es un solo seguimiento. El encargado puede **volver a consultar el stock** (uno o todos), agregar notas y marcarlo como resuelto; cuando aparece stock, se marca *¡Hay stock!*. Cada usuario ve el seguimiento de lo que pidió.
-
-### Lista propia de productos
-
-Pestaña **Productos** (encargado y admin): una lista con el **código de barras**, el nombre y el **último estado en cada droguería** de los productos que usa la farmacia (`datos/productos.json`).
-
-- **Se llena sola** con todo lo que tenga código de barras: lo que se busca, se pide, se importa o aparece en una lista de faltas. También se puede **agregar a mano** y, al importar un archivo, con **Solo agregar a la lista de productos** (sirven tus archivos de las droguerías para arrancar con cientos de productos).
-- **Actualizar estados** consulta cada código de barras en las tres droguerías y guarda el estado de cada una (Disponible / Poco stock / Sin stock / No aparece). Si una droguería no responde, lo informa y actualiza las demás.
-- **Del Sud por nombre**: como la API de Del Sud solo entiende códigos, al buscar por nombre se buscan en esta lista los productos cuyo nombre coincide y se consulta su **estado actual por código de barras**. Solo encuentra productos que ya están en la lista.
-- Hasta 20.000 productos. Un usuario común no ve la lista, pero las búsquedas por nombre la usan igual.
-- **Catálogo de Del Sud en tu propia PC** (descarga única): en la pestaña Productos, **Descargar catálogo de Del Sud** recorre con la API oficial los códigos de material (de 100.000 a 400.000: unas 60 consultas de 5000, ~10 minutos, con pausas) y guarda **nombre, código de material y estado** de todos los productos en `datos/catalogo-delsud.json`. Se puede **pausar**, **retoma donde quedó** (también tras reiniciar) y **ampliar hasta 999.999**; si DDS rechaza o limita el uso, se detiene sola y no insiste. Con **Descargar JSON** te bajás el archivo. Con él, **cualquier persona puede buscar por nombre en Del Sud** y se consulta el estado actual por código de material. No trae **códigos de barras**: la API solo los devuelve si se consulta por ellos.
-- **Velocidad de la búsqueda por nombre en Del Sud**: el nombre se busca en el catálogo guardado en tu PC (milisegundos) y el estado de **todos** los productos que coinciden se pide a la API en **una sola llamada**, sin esperar a las otras droguerías. Medido contra DDS real: **~0,2 s** con 1 o con 20 candidatos (antes 0,6 a 1,9 s). Si la conexión estuvo inactiva unos segundos, la primera consulta puede tardar hasta ~1 s más (abrir una conexión nueva). La pantalla muestra cuánto tardó cada búsqueda.
-- **Catálogo de consulta (para que cualquiera busque por nombre en Del Sud)**: en la pestaña Productos, **Cargar catálogo de Asoprofarma** descarga su catálogo completo (~27.000 productos con código de barras; requiere Asoprofarma configurada y con sesión iniciada) y lo guarda en `datos/catalogo-externo.json`. No es tu lista: no se muestra producto por producto ni se actualiza solo. Con él, **cualquier persona que use la pantalla, con o sin usuario**, puede buscar por nombre en Del Sud: el servidor traduce el nombre a hasta 20 códigos de barras (primero tu lista, después el catálogo) y consulta el estado actual de cada uno en Del Sud por la API. Encuentra lo que Asoprofarma también vende (casi todo), con los nombres de Asoprofarma; conviene volver a cargarlo de vez en cuando.
-
-> **Pendiente:** la carga automática del pedido en el carrito de cada droguería. Se sacó por ahora: hace falta conocer cómo agrega productos al carrito cada portal. Mientras tanto, el encargado exporta el archivo de pedido, lo sube en el portal y marca el pedido como cargado.
+- Tiene **solo lo que el administrador agrega a mano**; buscar o ver una lista de faltas no la llena (solo actualiza el estado de lo que ya está).
+- **Actualizar estados** consulta cada código de barras en las droguerías y guarda el estado de cada una. Si una droguería no responde, lo informa y actualiza las demás.
+- **Del Sud por nombre**: como la API de Del Sud solo entiende códigos, al buscar por nombre se usan los catálogos y esta lista para traducir el nombre a códigos de barras y se consulta su **estado actual**.
+- Hasta 20.000 productos.
+- **Catálogo de Del Sud en tu propia PC** (descarga única): **Descargar catálogo de Del Sud** recorre con la API oficial los códigos de material (de 100.000 a 400.000, ~10 minutos, con pausas) y guarda nombre y estado (`datos/catalogo-delsud.json`). También se puede **Descargar JSON** y **Importar JSON** (llevarlo a otra PC o restaurarlo).
+- **Catálogo de Asoprofarma**: **Cargar catálogo de Asoprofarma** descarga su catálogo completo (~27.000 productos con código de barras; requiere Asoprofarma con sesión iniciada) y sirve para buscar por nombre en Del Sud.
 
 ## Uso
 
@@ -233,7 +209,7 @@ npm test                                   # pruebas
 npm test
 ```
 
-Están en `test/`, ordenadas por tema: `dominio/` (reglas puras), `portales/` (lectura de cada droguería y renovación de sesión), `pedidos/` (usuarios, pedidos, exportar/importar, faltantes y avisos en vivo) y `web/` (autenticación).
+Están en `test/`, ordenadas por tema: `dominio/` (reglas puras), `portales/` (lectura de cada droguería y renovación de sesión), `pedidos/` (lista de faltas, productos, catálogos y estado de sesiones) y `web/` (autenticación).
 
 ## Archivos de apoyo
 
@@ -251,27 +227,9 @@ Están en `test/`, ordenadas por tema: `dominio/` (reglas puras), `portales/` (l
 A definir por el autor del repositorio.
 
 
-## Stock dentro de un pedido
-
-Cada droguería del pedido tiene **Ver stock ahora** (`POST /api/pedidos/:id/stock`): consulta cada producto por código de barras y guarda su estado. Al exportar, `soloStock=1` deja solo los que tienen stock confirmado (Disponible o Poco stock). El botón **+ Seguir faltante** agrega un producto al seguimiento.
-
-El catálogo de Del Sud también se puede **importar** desde un archivo JSON (botón «Importar JSON» en Productos): sirve para llevar el catálogo descargado a otra PC o restaurarlo.
-
 ## Apagar y reiniciar el servidor
 
 El administrador tiene en la pestaña **Usuarios** la tarjeta «Servidor» con los botones **Reiniciar** (cierra el programa y lo vuelve a abrir solo, útil después de actualizar archivos) y **Apagar** (para volver a usarlo hay que abrir `iniciar.bat` o reiniciar la PC).
-
-## Lista de productos y borrado de pedidos
-
-La pestaña **Productos** solo contiene lo que agregás vos; los pedidos, búsquedas e importaciones no la llenan (solo actualizan el estado de lo que ya está). Solo el **admin** puede eliminar pedidos (botón «Eliminar pedido»).
-
-## Administración: permisos por rol
-
-El administrador tiene una pestaña **Administración** donde elige, para **Encargado** y **Usuario**, qué puede hacer cada uno: ver los pedidos de todos, marcarlos como enviados/rechazados, exportar e importar archivos, seguir productos en falta y ver la lista de productos. El administrador siempre puede todo. Sin cambios rige lo de siempre (el encargado todo; el usuario solo mira el stock). Se guarda en `datos/permisos.json` y el servidor lo hace cumplir en cada pedido; a quien ya tiene el programa abierto le llega al recargar.
-
-## Pedidos: confirmación, cancelación y filtros
-
-Al enviar un pedido se muestra su número en «Mis pedidos». Mientras todas sus droguerías estén pendientes, lo puede **cancelar** quien lo pidió o quien resuelve pedidos (queda registrado). La lista tiene filtros por estado, usuario y texto (producto, nota o número), muestra 20 y carga más con «Mostrar más». Cada producto indica si su stock es «al pedir» o cuándo se vio, y avisa si el mismo código de barras está pedido en otra droguería.
 
 ## Verificar si un login pide captcha o un código por mail
 

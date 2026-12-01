@@ -4,8 +4,6 @@ import http from 'node:http';
 import { crearCatalogoDds, HASTA_MAXIMO } from '../../src/aplicacion/catalogo-dds.js';
 import { extraerMateriales } from '../../src/infraestructura/portales/delsud.js';
 import { crearUsuarios } from '../../src/aplicacion/usuarios.js';
-import { crearPedidos } from '../../src/aplicacion/pedidos.js';
-import { crearFaltantes } from '../../src/aplicacion/faltantes.js';
 import { crearProductos } from '../../src/aplicacion/productos.js';
 import { crearCatalogoExterno } from '../../src/aplicacion/catalogo-externo.js';
 import { crearSesiones, crearLimite } from '../../src/interfaces/web/auth.js';
@@ -111,14 +109,14 @@ test('descarga: pide Del Sud con la API oficial, no corre dos a la vez y el rang
 // --- Rutas y búsqueda por nombre -----------------------------------------------------------------------------------
 test('HTTP: el encargado inicia y descarga el catálogo de Del Sud; cualquiera busca por nombre con él', async () => {
   const usuarios = crearUsuarios(memoria());
-  await usuarios.crear({ usuario: 'enc', clave: '3333', rol: 'encargado' });
+  await usuarios.crear({ usuario: 'enc', clave: '3333', rol: 'admin' });
   await usuarios.crear({ usuario: 'ana', clave: '1111' });
   const { alm, cat } = crear(); preparar(alm);
   const consultadas = [];
   const { sitio } = sitioFalso();
   sitio.http.buscar = async (_s, q) => { consultadas.push(q); if (!/^\d{5,}$/.test(q)) throw Object.assign(new Error('solo por código'), { soloCodigos: true });
     return EXISTEN[q] ? [{ nombre: `DDS ${EXISTEN[q]}`, stock: 'Disponible', codigo: q }] : []; };
-  const manejar = crearManejador({ usuarios, pedidos: crearPedidos(memoria()), faltantes: crearFaltantes(memoria()), productos: crearProductos(memoria()), catalogoExterno: crearCatalogoExterno(memoria()), catalogoDds: cat,
+  const manejar = crearManejador({ usuarios, productos: crearProductos(memoria()), catalogoExterno: crearCatalogoExterno(memoria()), catalogoDds: cat,
     sesiones: crearSesiones(), limite: crearLimite(), sitios: () => [sitio] });
   const srv = http.createServer(manejar);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));

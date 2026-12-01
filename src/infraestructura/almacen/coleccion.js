@@ -1,4 +1,4 @@
-// CAPA INFRAESTRUCTURA: una "colección" es un archivo JSON en datos/ (usuarios, pedidos), escrito de forma
+// CAPA INFRAESTRUCTURA: una "colección" es un archivo JSON en datos/ (usuarios, permisos), escrito de forma
 // atómica y con permisos restringidos. Las capas de arriba reciben { leer, guardar } y no saben de archivos.
 import { leerGuardada, guardar } from './sesiones-guardadas.js';
 

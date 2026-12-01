@@ -4,8 +4,6 @@ import http from 'node:http';
 import { buscarEnTodas, MAX_CONSULTA } from '../../src/aplicacion/faltas.js';
 import { leerArchivo } from '../../src/dominio/importacion.js';
 import { crearUsuarios } from '../../src/aplicacion/usuarios.js';
-import { crearPedidos } from '../../src/aplicacion/pedidos.js';
-import { crearFaltantes } from '../../src/aplicacion/faltantes.js';
 import { crearSesiones, crearLimite } from '../../src/interfaces/web/auth.js';
 import { crearManejador } from '../../src/interfaces/web/rutas.js';
 
@@ -70,12 +68,11 @@ test('un PDF de verdad se rechaza con un mensaje claro; uno renombrado con forma
   assert.equal(leerArchivo('suizo', Buffer.from(linea)).items[0].ean, '7796285286644');   // el nombre "faltas2.pdf" no importa
 });
 
-test('HTTP: buscar la lista en todas las droguerías y agregar lo elegido al pedido', async () => {
+test('HTTP: la lista de faltas se busca en todas las droguerías (solo para quien tiene el permiso) y no crea nada', async () => {
   const usuarios = crearUsuarios(memoria());
   await usuarios.crear({ usuario: 'enc', clave: '3333', rol: 'encargado' });
   await usuarios.crear({ usuario: 'ana', clave: '1111' });
-  const pedidos = crearPedidos(memoria());
-  const manejar = crearManejador({ usuarios, pedidos, faltantes: crearFaltantes(memoria()), sesiones: crearSesiones(), limite: crearLimite(),
+  const manejar = crearManejador({ usuarios, sesiones: crearSesiones(), limite: crearLimite(),
     sitios: () => SITIOS, consultar });
   const srv = http.createServer(manejar);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
@@ -88,24 +85,13 @@ test('HTTP: buscar la lista en todas las droguerías y agregar lo elegido al ped
   try {
     const [enc, ana] = [await login('enc', '3333'), await login('ana', '1111')];
     const archivo = Buffer.from('7796285286644ADERMICINA crx30 g            001\r\n7793640002093ACTRON PED 4% susp.oral x100 m006\r\nBASURA\r\n').toString('base64');
-    assert.equal((await pedir('/api/importar/buscar', { cookie: ana, cuerpo: { archivo } })).status, 403);
-    assert.equal((await pedir('/api/importar/buscar', { cuerpo: { archivo } })).status, 401);
-    assert.equal((await pedir('/api/importar/buscar', { cookie: enc, cuerpo: {} })).status, 400);
+    assert.equal((await pedir('/api/faltas/buscar', { cookie: ana, cuerpo: { archivo } })).status, 403);
+    assert.equal((await pedir('/api/faltas/buscar', { cuerpo: { archivo } })).status, 401);
+    assert.equal((await pedir('/api/faltas/buscar', { cookie: enc, cuerpo: {} })).status, 400);
 
-    const r = await pedir('/api/importar/buscar', { cookie: enc, cuerpo: { archivo, nombre: 'faltas2.pdf' } });
+    const r = await pedir('/api/faltas/buscar', { cookie: enc, cuerpo: { archivo, nombre: 'faltas2.pdf' } });
     assert.equal(r.status, 200);
     assert.equal(r.body.productos.length, 2); assert.equal(r.body.totalErrores, 1);
     assert.deepEqual(r.body.droguerias.map(d => d.nombre), ['Suizo', 'Del Sud', 'Asoprofarma']);
-    assert.equal(pedidos.listar({ usuario: 'x', rol: 'admin' }).length, 0);          // buscar no crea nada
-
-    // Se crea un pedido con los elegidos (ya no se arma desde la pantalla de faltas: se crea directo)
-    const items = [
-      { drogueria: 'Suizo', nombre: r.body.productos[0].droguerias[0].nombrePortal, cantidad: 1, ean: '7796285286644', stock: 'Disponible' },
-      { drogueria: 'Asoprofarma', nombre: r.body.productos[1].droguerias[2].nombrePortal, cantidad: 6, ean: '7793640002093', stock: 'Disponible' },
-    ];
-    const ped = { status: 201, body: pedidos.crear({ usuario: 'enc', items, nota: 'Desde la lista de faltas faltas2.pdf' }, ['Suizo', 'Asoprofarma']) };
-    assert.equal(ped.status, 201);
-    const exp = await fetch(`${base}/api/exportar?drogueria=asoprofarma`, { headers: { Cookie: enc } });   // y ya se puede exportar
-    assert.equal(await exp.text(), '7793640002093  6ACTRON PEDIATRICO'.padEnd(46) + '\r\n');
   } finally { srv.close(); }
 });

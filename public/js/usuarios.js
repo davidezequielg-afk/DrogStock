@@ -2,8 +2,8 @@
 
 // Roles que se pueden elegir al crear un usuario (los permisos reales los controla el servidor).
 const ROLES = {
-  usuario: { nombre: 'Usuario', ayuda: 'Usuario: puede consultar el stock y hacer pedidos. Ve solo sus propios pedidos.' },
-  encargado: { nombre: 'Encargado', ayuda: 'Encargado: además ve los pedidos de todos (con quién los pidió) exporta los pedidos a archivo, y los marca como cargados, enviados o rechazados.' },
+  usuario: { nombre: 'Usuario', ayuda: 'Usuario: consulta el stock. Lo demás lo define el administrador en la pestaña Administración.' },
+  encargado: { nombre: 'Encargado', ayuda: 'Encargado: consulta el stock y usa la lista de faltas (el administrador puede cambiarlo en la pestaña Administración).' },
   admin: { nombre: 'Administrador', ayuda: 'Administrador: todo lo del encargado y además crea, desactiva y cambia la clave de los usuarios.' },
 };
 
@@ -60,9 +60,9 @@ async function pintarUsuarios(mensaje) {
         if (!nuevo || nuevo.trim().toLowerCase() === b.dataset.u) return;
         const r = await api(`/api/usuarios/${u}/nombre`, { nuevo });
         if (b.dataset.u === yo.usuario) { yo.usuario = r.usuario; $('nombreUsuario').textContent = r.usuario; }
-        pintarUsuarios({ texto: `Ahora se llama ${r.usuario}. Sus pedidos anteriores conservan el nombre nuevo.` });
+        pintarUsuarios({ texto: `Ahora se llama ${r.usuario}.` });
       } else if (b.dataset.x === 'eliminar') {
-        if (!confirm(`¿Eliminar al usuario ${b.dataset.u}? Ya no va a poder ingresar. Sus pedidos anteriores se conservan.`)) return;
+        if (!confirm(`¿Eliminar al usuario ${b.dataset.u}? Ya no va a poder ingresar.`)) return;
         await api(`/api/usuarios/${u}/eliminar`, {});
         pintarUsuarios({ texto: 'Usuario eliminado.' });
       } else {

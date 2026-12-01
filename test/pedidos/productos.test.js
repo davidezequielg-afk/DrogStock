@@ -4,8 +4,6 @@ import http from 'node:http';
 import { crearProductos } from '../../src/aplicacion/productos.js';
 import { consultarTodos } from '../../src/aplicacion/consultar-stock.js';
 import { crearUsuarios } from '../../src/aplicacion/usuarios.js';
-import { crearPedidos } from '../../src/aplicacion/pedidos.js';
-import { crearFaltantes } from '../../src/aplicacion/faltantes.js';
 import { crearSesiones, crearLimite } from '../../src/interfaces/web/auth.js';
 import { crearManejador } from '../../src/interfaces/web/rutas.js';
 
@@ -94,17 +92,16 @@ test('nombre en una droguería que solo busca por código: usa los códigos de l
 });
 
 // --- HTTP ---------------------------------------------------------------------------------------------------------
-test('HTTP: la lista solo tiene lo que se agrega a propósito (buscar o pedir no la engrosa, pero actualiza lo que ya está), y se maneja solo con permiso de encargado', async () => {
+test('HTTP: la lista solo tiene lo que se agrega a propósito (buscar no la engrosa, pero actualiza lo que ya está), y se maneja solo con permiso de administrador', async () => {
   const usuarios = crearUsuarios(memoria());
-  await usuarios.crear({ usuario: 'enc', clave: '3333', rol: 'encargado' });
+  await usuarios.crear({ usuario: 'enc', clave: '3333', rol: 'admin' });
   await usuarios.crear({ usuario: 'ana', clave: '1111' });
   const ps = crearProductos(memoria());
   // Una droguería que solo entiende códigos de barras (como Del Sud con la API), además de las de siempre.
   const soloCodigos = { id: 'solo', nombre: 'Solo códigos', url: 'x', user: '1', pass: 'p', soloCodigos: true, http: { login: async () => ({}),
     buscar: async (_s, q) => { if (!/^\d{5,}$/.test(q)) throw Object.assign(new Error('solo por código'), { soloCodigos: true }); const h = CATALOGO['Del Sud'][q]; return h ? [{ nombre: h[0], stock: h[1], ean: q }] : []; } } };
   const sitios = () => [{ id: 'suizo', nombre: 'Suizo' }, { id: 'delsud', nombre: 'Del Sud' }, soloCodigos];
-  const pedidosSvc = crearPedidos(memoria());
-  const manejar = crearManejador({ usuarios, pedidos: pedidosSvc, faltantes: crearFaltantes(memoria()), productos: ps, sesiones: crearSesiones(), limite: crearLimite(), sitios, consultar: (ss, qs, op) => ss.some(s => s.http) ? consultarTodos(ss, qs, op) : consultar(ss, qs, op) });
+  const manejar = crearManejador({ usuarios, productos: ps, sesiones: crearSesiones(), limite: crearLimite(), sitios, consultar: (ss, qs, op) => ss.some(s => s.http) ? consultarTodos(ss, qs, op) : consultar(ss, qs, op) });
   const srv = http.createServer(manejar);
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
@@ -115,9 +112,8 @@ test('HTTP: la lista solo tiene lo que se agrega a propósito (buscar o pedir no
   const login = async (u, c) => (await pedir('/api/login', { cuerpo: { usuario: u, clave: c } })).cookie;
   try {
     const [enc, ana] = [await login('enc', '3333'), await login('ana', '1111')];
-    // buscar o pedir NO agrega nada a la lista
+    // buscar NO agrega nada a la lista
     await pedir('/api/stock', { cuerpo: { productos: ['7793742004377'], sitios: ['suizo', 'delsud'] } });
-    pedidosSvc.crear({ usuario: 'ana', items: [{ drogueria: 'Suizo', nombre: 'LOTRIAL 10 MG X 30', cantidad: 1, ean: '7795345011608', stock: 'Sin stock' }] }, ['Suizo']);
     assert.equal(ps.listar().length, 0);
     // lo que la persona elige agregar sí entra, y desde ahí se mantiene actualizado con lo que se busca
     assert.equal((await pedir('/api/productos', { cookie: enc, cuerpo: { items: [{ ean: '7793742004377', nombre: 'PLIDEX' }, { ean: '7795345011608', nombre: 'LOTRIAL 10 MG X 30' }] } })).status, 201);
@@ -131,7 +127,7 @@ test('HTTP: la lista solo tiene lo que se agrega a propósito (buscar o pedir no
     assert.deepEqual(porNombre.body.filas.map(f => [f.drogueria, f.consulta, f.nombre, f.stock]), [['Solo códigos', 'lotrial', 'LOTRIAL 10 MG 30 COMP', 'Disponible']]);
 
     assert.equal((await pedir('/api/productos')).status, 401);
-    assert.equal((await pedir('/api/productos', { cookie: ana })).status, 403);       // un usuario común no ve la lista
+    assert.equal((await pedir('/api/productos', { cookie: ana })).status, 403);       // solo el administrador ve la lista
     assert.equal((await pedir('/api/productos', { cookie: enc })).body.length, 2);
 
     assert.equal((await pedir('/api/productos', { cookie: ana, cuerpo: { items: [{ ean: '7790000000010', nombre: 'X' }] } })).status, 403);
@@ -147,13 +143,5 @@ test('HTTP: la lista solo tiene lo que se agrega a propósito (buscar o pedir no
     assert.equal((await pedir('/api/productos/7790000000010/quitar', { cookie: enc, cuerpo: {} })).status, 200);
     assert.equal((await pedir('/api/productos/7790000000010/quitar', { cookie: enc, cuerpo: {} })).status, 400);
     assert.equal(ps.listar().length, 2);
-
-    // importar un archivo solo a la lista (sin crear pedido)
-    const archivo = Buffer.from('7790000000011PRODUCTO DEL ARCHIVO         003\r\n7790000000012OTRO PRODUCTO                 001\r\n').toString('base64');
-    const imp = await pedir('/api/importar', { cookie: enc, cuerpo: { drogueria: 'suizo', archivo, modo: 'lista' } });
-    assert.equal(imp.status, 200); assert.equal(imp.body.agregados, 2);
-    assert.equal(ps.listar().length, 4);
-    assert.equal((await pedir('/api/pedidos', { cookie: enc })).body.length, 1);       // no se creó ningún pedido
-    assert.equal((await pedir('/api/importar', { cookie: ana, cuerpo: { drogueria: 'suizo', archivo, modo: 'lista' } })).status, 403);
   } finally { srv.close(); }
 });

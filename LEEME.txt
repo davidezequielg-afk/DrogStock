@@ -2,7 +2,7 @@ STOCK DROGUERIAS - GUIA RAPIDA
 ==============================
 
 QUE ES
-Pagina web interna para consultar el stock de productos en las droguerias y gestionar los pedidos que se importan por archivo.
+Pagina web interna para consultar el stock de productos en las droguerias y ver la lista de faltas en todas ellas.
 Corre en UNA computadora (el servidor) y las demas la abren desde el navegador.
 
 INSTALACION (Windows 10/11)  -  todo se hace con setup.exe
@@ -23,32 +23,30 @@ CONTENIDO DE LA CARPETA DE INSTALACION
                          (para iniciar sesion a mano en esas droguerias)
   instaladores\          Lugar para el instalador de Node.js (instalar sin internet)
   .env                   Configuracion (claves de las droguerias). NO compartir.
-  datos\                 Usuarios, pedidos y sesiones guardadas. NO compartir.
+  datos\                 Usuarios, permisos, productos y sesiones guardadas. NO compartir.
   servidor.log           Mensajes del servidor
 
-LISTA DE PRODUCTOS
-  - La pestana "Productos" (encargado y administrador) guarda el codigo de barras, el nombre y el ultimo estado de cada
-    producto en cada drogueria. Se llena sola con lo que se busca, se pide o se importa; tambien se puede agregar a mano.
+LISTA DE PRODUCTOS (solo administrador)
+  - La pestana "Productos" guarda el codigo de barras, el nombre y el ultimo estado de cada producto en cada drogueria.
+    Tiene solo lo que el administrador agrega a mano.
   - "Actualizar estados" consulta cada codigo de barras en las droguerias.
   - "Descargar catalogo de Del Sud" (una sola vez, ~10 minutos) guarda en esta PC todos los productos de Del Sud
-    (datos\catalogo-delsud.json) y permite que cualquiera busque por nombre. Se puede pausar y retomar.
-  - Del Sud (API) busca por nombre usando esta lista: solo encuentra productos que ya estan cargados.
-  - Para que CUALQUIERA encuentre casi todo por nombre en Del Sud: en "Productos", boton "Cargar catalogo de Asoprofarma"
+    (datos\catalogo-delsud.json) y permite que cualquiera busque por nombre. Se puede pausar y retomar,
+    y tambien descargar o importar como archivo JSON.
+  - Para que CUALQUIERA encuentre casi todo por nombre en Del Sud: boton "Cargar catalogo de Asoprofarma"
     (hace falta Asoprofarma configurada y con sesion iniciada). Repetirlo de vez en cuando.
 
-PRODUCTOS EN FALTA EN VIVO
-  - En Pedidos > "Productos en falta" cada producto muestra si hay stock AHORA en cada drogueria (se actualiza solo cada
-    30 segundos mientras la pantalla esta abierta) y avisa "Hay stock en ..." si en otra drogueria si hay.
-    Para ver las otras droguerias hace falta el codigo de barras del producto (se puede escribir en la tarjeta).
+LISTA DE FALTAS
+  - Pestana "Lista de faltas": se importa el archivo de faltas (formato de Suizo) y se ve, en una linea por producto,
+    si hay stock en cada drogueria: recuadro verde (hay), amarillo (poco), rojo (sin stock) o gris (no aparece / sin datos).
+  - La ven los encargados y el administrador; el administrador puede cambiarlo en la pestana "Administracion".
 
-USUARIOS Y PEDIDOS
+USUARIOS Y PERMISOS
   - Ver el stock no pide usuario (salvo que se haya definido ACCESO_CLAVE en el .env).
-    Los encargados y el administrador entran con "Ingresar" para importar pedidos y ver la lista de faltas.
+    Los encargados y el administrador entran con "Ingresar".
   - El administrador entra, abre la pestana "Usuarios" y crea usuarios eligiendo su rol:
-    Usuario (solo mira el stock), Encargado (revisa pedidos, exporta e importa archivos y sigue los faltantes)
-    En cada pedido, «Ver stock ahora» consulta el stock real de cada producto; al exportar se puede tildar
-    «solo lo que hay stock» para dejar afuera lo que falta.
-    o Administrador (ademas maneja usuarios).
+    Usuario (solo mira el stock), Encargado (stock y lista de faltas) o Administrador (ademas maneja usuarios,
+    productos y permisos).
   - Las claves de los usuarios son de 4 numeros. El administrador puede cambiar nombres y claves,
     desactivar o eliminar usuarios.
   - Usuarios de la version anterior (clave de 6 numeros): entran con los PRIMEROS 4 numeros de su clave (sin los

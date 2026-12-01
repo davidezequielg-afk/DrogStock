@@ -40,24 +40,3 @@ test('sin soporte de proceso (modo de pruebas) responde un error claro', async (
   try { assert.equal((await post('/api/sistema/apagar', await entrar('jefe'))).status, 400); }
   finally { srv.close(); srv.closeAllConnections(); }
 });
-
-test('eliminar un pedido: solo el admin (el encargado no puede)', async () => {
-  const { crearPedidos } = await import('../../src/aplicacion/pedidos.js');
-  const pedidos = crearPedidos(memoria());
-  pedidos.crear({ usuario: 'enc', items: [{ drogueria: 'Suizo', nombre: 'X', cantidad: 1 }] }, ['Suizo']);
-  const usuarios = crearUsuarios(memoria());
-  await usuarios.crear({ usuario: 'jefe', clave: '1234', rol: 'admin' });
-  await usuarios.crear({ usuario: 'enc', clave: '1234', rol: 'encargado' });
-  const srv = http.createServer(crearManejador({ usuarios, pedidos, sitios: () => [] }));
-  await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${srv.address().port}`;
-  const entrar = async u => (await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: u, clave: '1234' }) })).headers.get('set-cookie').split(';')[0];
-  const borrar = async c => fetch(base + '/api/pedidos/1/eliminar', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: c }, body: '{}' });
-  try {
-    assert.equal((await borrar(await entrar('enc'))).status, 403);
-    assert.ok(pedidos.obtener(1));
-    assert.equal((await borrar(await entrar('jefe'))).status, 200);
-    assert.equal(pedidos.obtener(1), null);
-    assert.equal((await borrar(await entrar('jefe'))).status, 400);
-  } finally { srv.close(); srv.closeAllConnections(); }
-});

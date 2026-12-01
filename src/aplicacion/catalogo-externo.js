@@ -2,7 +2,7 @@
 // droguería con catálogo propio (Asoprofarma, ~27.000 productos). NO es la lista propia de la farmacia: no se muestra ni
 // se actualiza producto por producto. Solo sirve para traducir un nombre a códigos de barras cuando se busca por nombre
 // en una droguería que únicamente entiende códigos (Del Sud con la API), y así cualquiera puede buscarlo.
-import { normalizarEan } from '../dominio/exportacion.js';
+import { normalizarEan } from '../dominio/codigo-barras.js';
 import { sitioConfigurado } from '../dominio/resultado.js';
 import { sesionDe } from './sesiones.js';
 

@@ -9,12 +9,10 @@ import { mantenerSesiones, configurarSesiones } from '../../aplicacion/sesiones.
 import { crearHistorialSesiones } from '../../aplicacion/historial-sesiones.js';
 import { crearUsuarios } from '../../aplicacion/usuarios.js';
 import { coleccionJson } from '../../infraestructura/almacen/coleccion.js';
-import { crearFaltantes } from '../../aplicacion/faltantes.js';
-import { iniciarSeguimiento } from '../../aplicacion/seguimiento.js';
 import { consultarTodos } from '../../aplicacion/consultar-stock.js';
-import { crearEventos, publicarRevision } from './eventos.js';
+import { crearEventos } from './eventos.js';
 import { faltantesDeConfiguracion } from '../../dominio/resultado.js';
-import { crearManejador, vigenteConPermisos } from './rutas.js';
+import { crearManejador } from './rutas.js';
 import { crearPermisos } from '../../aplicacion/permisos.js';
 
 // Primer arranque: sin usuarios nadie podría entrar, así que se crea el administrador inicial.
@@ -34,14 +32,8 @@ export async function iniciarServidor() {
 
   const usuarios = crearUsuarios(coleccionJson('usuarios'));
   await crearAdministradorInicial(usuarios);
-  // Se comparten con el seguimiento automático: el mismo servicio de faltantes y el mismo canal de avisos en vivo.
-  const faltantes = crearFaltantes(coleccionJson('faltantes'));
   const permisos = crearPermisos(coleccionJson('permisos'));
-  const eventos = crearEventos({ vigente: u => vigenteConPermisos(usuarios, permisos, u) });
-  const seguimiento = iniciarSeguimiento({
-    faltantes, consultar: consultarTodos, sitios: () => cargarSitios(true), minutos: entorno.faltantesMinutos,
-    alCambiar: r => publicarRevision(eventos, r),
-  });
+  const eventos = crearEventos({ vigente: u => usuarios.obtener(u) });
   // Apagar y reiniciar desde la pantalla (solo admin). Al reiniciar se libera el puerto y se lanza un proceso nuevo con el mismo comando.
   let servidor;
   const cerrar = alTerminar => { servidor.close(alTerminar); servidor.closeAllConnections?.(); setTimeout(alTerminar, 3000).unref(); };
@@ -56,7 +48,7 @@ export async function iniciarServidor() {
   };
   const historialSesiones = crearHistorialSesiones(coleccionJson('historial-sesiones'));
   configurarSesiones({ historial: historialSesiones, alCambiar: () => eventos.publicar({ tipo: 'sesiones' }) });
-  servidor = http.createServer(crearManejador({ usuarios, faltantes, eventos, historialSesiones, consultar: consultarTodos, estadoSeguimiento: seguimiento.estado, sistema, permisos }));
+  servidor = http.createServer(crearManejador({ usuarios, eventos, historialSesiones, consultar: consultarTodos, sistema, permisos }));
   servidor
     .on('error', e => {
       if (e.code === 'EADDRINUSE') { // ya hay un servidor en ese puerto: este proceso no hace falta
@@ -66,7 +58,6 @@ export async function iniciarServidor() {
       console.error(e);
     })
     .listen(entorno.puerto, entorno.host, () => {
-      console.log(entorno.faltantesMinutos > 0 ? `Seguimiento de faltantes en vivo: se revisa cada ${entorno.faltantesMinutos} min` : 'Seguimiento automático de faltantes desactivado');
       console.log(`Servidor listo en el puerto ${entorno.puerto}${entorno.accesoClave ? ' (con clave de acceso)' : ' (SIN clave de acceso)'}`);
       // Deja en el registro qué droguerías están configuradas (y qué variable falta), para entender rápido un "sin configurar".
       for (const s of cargarSitios(true)) {

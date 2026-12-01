@@ -5,7 +5,7 @@
 //   2. POST /api/producto/precio  -> stock por troquel de los productos encontrados
 // No se evade ninguna verificación.
 import { MAX_RESULTADOS, esCodigo } from '../../dominio/resultado.js';
-import { normalizarEan } from '../../dominio/exportacion.js';
+import { normalizarEan } from '../../dominio/codigo-barras.js';
 import { crearLoginConVentana } from '../navegador/login-con-ventana.js';
 import { limpiarPerfil } from '../navegador/sesion-manual.js';
 import { renovarToken } from '../oidc/renovacion.js';

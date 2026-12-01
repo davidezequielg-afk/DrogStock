@@ -1,10 +1,10 @@
-// CAPA DOMINIO: lectura de los archivos de pedido de cada droguería (el camino inverso de exportacion.js).
+// CAPA DOMINIO: lectura de los archivos de pedido de cada droguería (la lista de faltas se lee en el formato de Suizo).
 // Mismos formatos de ancho fijo:
 //   Del Sud y Asoprofarma:  EAN (13) + cantidad (3, a la derecha) + nombre (30)
 //   Suizo:                  EAN (13) + nombre (30) + cantidad (3)
 // Es tolerante con lo que no cambia el significado (espacios al final, saltos CRLF/LF, líneas en blanco) y estricto
 // con lo que sí: una línea sin código de barras o sin cantidad válida no se importa y se informa con su número.
-import { normalizarEan } from './exportacion.js';
+import { normalizarEan } from './codigo-barras.js';
 
 // Tabla de la página de códigos DOS cp850 (bytes 0x80-0xFF): la usan los archivos de Suizo y Del Sud.
 const CP850 = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´­±‗¾¶§÷¸°¨·¹³²■ ';
