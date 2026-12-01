@@ -149,7 +149,7 @@ $pClaves.Controls.Add((Nuevo-Label 'Podés dejar campos vacíos y completarlos d
 # ---- pagina: administrador ----
 $pAdmin = Nueva-Pagina
 $pAdmin.Controls.Add((Nuevo-Label 'Administrador del sistema' 36 22 600 36 $fTitulo $cHeader))
-$pAdmin.Controls.Add((Nuevo-Label 'Creá el usuario administrador. Con él vas a entrar a la página para hacer pedidos y para crear al resto de los usuarios.' 36 64 690 44 $fNormal $cTexto))
+$pAdmin.Controls.Add((Nuevo-Label 'Creá el usuario administrador. Con él vas a entrar a la página para administrar los usuarios, la lista de productos y los permisos.' 36 64 690 44 $fNormal $cTexto))
 $pAdmin.Controls.Add((Nuevo-Label 'Usuario' 36 125 170 24 $fGrande $cTexto))
 $pAdmin.Controls.Add((Nuevo-Label 'Clave (4 números)' 36 167 170 24 $fGrande $cTexto))
 $pAdmin.Controls.Add((Nuevo-Label 'Repetir la clave' 36 209 170 24 $fGrande $cTexto))
@@ -164,7 +164,7 @@ $cMostrarAdm.Add_CheckedChanged({ $tAdmClave.UseSystemPasswordChar = -not $cMost
 $pAdmin.Controls.Add($cMostrarAdm)
 $notaAdm = Nuevo-Label 'Usuario: 3 a 30 letras minúsculas, números, punto, guion o guion bajo. Clave: exactamente 4 números.' 36 286 690 22 $fChica $cGris
 $pAdmin.Controls.Add($notaAdm)
-$pAdmin.Controls.Add((Nuevo-Label 'Al entrar vas a ver una pestaña Usuarios para crear encargados (revisan los pedidos) y usuarios comunes (solo piden). Ver el stock no necesita usuario.' 36 316 690 44 $fChica $cGris))
+$pAdmin.Controls.Add((Nuevo-Label 'Al entrar vas a ver una pestaña Usuarios para crear encargados (usan la lista de faltas) y usuarios comunes (solo miran el stock). Ver el stock no necesita usuario.' 36 316 690 44 $fChica $cGris))
 
 # ---- pagina: progreso ----
 $pProg = Nueva-Pagina
@@ -483,7 +483,7 @@ Aviso: el servidor no respondió todavía. Revisá servidor.log en la carpeta de
 Abre:
 $url
 
-Ver el stock es libre. Para hacer pedidos, ingresá con tu usuario (te lo crea el administrador)."
+Ver el stock es libre. Para usar la lista de faltas, ingresá con tu usuario (te lo crea el administrador)."
         $bAbrir.Visible = $true
       } catch {
         $tituloFin.Text = 'No se pudo crear el icono'; $tituloFin.ForeColor = [Drawing.Color]::FromArgb(220, 38, 38)
