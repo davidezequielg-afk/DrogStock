@@ -52,8 +52,7 @@ function pintar() {
     const fila = g => {
       const mios = drogs.map(d => g.celdas[d]).filter(Boolean);
       const nombre = mios[0].nombre;
-      const otros = mios.filter(f => claveNombre(f.nombre) !== claveNombre(nombre)).map(f => `${f.drogueria}: ${f.nombre}`); // cómo lo llama cada droguería, si difiere
-      return `<tr><td class="f-prod"><b>${esc(nombre)}</b>${otros.map(o => `<span class="cod">${esc(o)}</span>`).join('')}</td>${drogs.map(d => `<td class="f-estado">${celda(g, d)}</td>`).join('')}</tr>`;
+      return `<tr><td class="f-prod"><b>${esc(nombre)}</b></td>${drogs.map(d => `<td class="f-estado">${celda(g, d)}</td>`).join('')}</tr>`;
     };
     const notas = avisos.map(f => `<p class="msg ${String(f.stock).startsWith('error') ? 'err' : ''}" style="margin:6px 0">${esc(f.drogueria)}: ${esc(f.stock)}</p>`).join('');
     const titulo = consulta !== '*' && variasConsultas ? `<h3>${esc(consulta)}</h3>` : '';
