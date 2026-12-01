@@ -7,7 +7,7 @@ function htmlCatalogoDds(d) {
   const n = x => x.toLocaleString('es-AR');
   let texto;
   if (d.corriendo) texto = `Descargando… ${d.porcentaje}% (hasta el código ${n(d.siguiente - 1)} de ${n(d.hasta)}), ${n(d.productos)} productos${d.minutosRestantes ? `. Faltan unos ${d.minutosRestantes} min` : ''}. Podés seguir usando la pantalla.`;
-  else if (d.completo) texto = `Completo: ${n(d.productos)} productos (códigos ${n(d.desde)} a ${n(d.hasta)}), descargado el ${fechaCorta(d.fecha)}.`;
+  else if (d.completo) texto = `Completo: ${n(d.productos)} productos (códigos ${n(d.desde)} a ${n(d.hasta)}), descargado el ${fechaCorta(d.fecha)}`;
   else if (d.productos || d.siguiente > d.desde) texto = `Pausado en ${d.porcentaje}% (código ${n(d.siguiente - 1)} de ${n(d.hasta)}), ${n(d.productos)} productos.`;
   else texto = `Sin descargar. Recorre los códigos de material de Del Sud (${n(d.desde)} a ${n(d.hasta)}) con la API: unas 60 consultas, alrededor de 10 minutos, con pausas. Se puede pausar y retoma donde quedó.`;
   const botones = d.corriendo ? '<button class="btn sec mini" type="button" id="ddsPausar">Pausar</button>'
