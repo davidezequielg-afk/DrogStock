@@ -257,7 +257,7 @@ export function crearManejador({
     // --- Lista de faltas (quien tenga el permiso) -----------------------------------------------------------------
     // Cada archivo pertenece a una droguería (por su nombre: pedsec = Suizo, DDS.txt = Del Sud, pedido.txt = Asoprofarma, o la que se
     // elija). Se consulta cada producto en TODAS las droguerías; si tiene stock en la del archivo no está en falta y no entra. Los que
-    // faltan en esa se guardan, con o sin stock en otra droguería. Un producto que ya está (mismo origen) se omite. No crea pedidos.
+    // faltan en esa se guardan, con o sin stock en otra droguería. Un producto que ya está (de cualquier droguería) se omite. No crea pedidos.
     if (url.startsWith('/api/faltas')) {
       if (!puede.faltas) return sinPermiso();
       const vista = () => ({ droguerias: sitios().map(s => ({ id: s.id, nombre: s.nombre })), items: listaFaltas.listar() });
@@ -290,8 +290,8 @@ export function crearManejador({
         });
       }
       if (req.method === 'POST' && url === '/api/faltas/quitar') {
-        const { ean, origen } = await leerBody(req);
-        return intentar(res, () => { listaFaltas.quitar(String(ean ?? ''), String(origen ?? '')); return json(res, 200, vista()); });
+        const { ean } = await leerBody(req);
+        return intentar(res, () => { listaFaltas.quitar(String(ean ?? '')); return json(res, 200, vista()); });
       }
       if (req.method === 'POST' && url === '/api/faltas/vaciar') { listaFaltas.vaciar(); return json(res, 200, vista()); }
     }

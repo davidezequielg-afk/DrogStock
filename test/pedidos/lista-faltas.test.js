@@ -82,7 +82,7 @@ test('drogueriaDeArchivo: pedsec = Suizo, DDS.txt = Del Sud, pedido.txt = Asopro
 
 const SUIZO = { id: 'suizo', nombre: 'Suizo' }, DELSUD = { id: 'delsud', nombre: 'Del Sud' };
 
-test('lista de faltas guardada: si tiene stock en la droguería DEL ARCHIVO no entra; si falta ahí, se ve si otra lo tiene; los repetidos se omiten', async () => {
+test('lista de faltas guardada: si tiene stock en la droguería DEL ARCHIVO no entra; si falta ahí, se ve si otra lo tiene; los repetidos se omiten aunque sean de otra droguería', async () => {
   const lista = crearListaFaltas(memoria());
   // Archivo de Suizo: Aderm. hay en Suizo (no está en falta); Actron NO hay en Suizo pero sí en Asoprofarma; «Nadie» no lo tiene nadie
   let r = lista.agregar(await buscarEnTodas([ITEMS[0], ITEMS[1], ITEMS[2]], SITIOS, consultar), { origen: SUIZO, por: 'jefe', archivo: 'pedsec' });
@@ -91,20 +91,20 @@ test('lista de faltas guardada: si tiene stock en la droguería DEL ARCHIVO no e
   // El mismo archivo otra vez: todo omitido
   r = lista.agregar(await buscarEnTodas([ITEMS[1], ITEMS[2]], SITIOS, consultar), { origen: SUIZO, por: 'jefe', archivo: 'pedsec' });
   assert.deepEqual(r, { nuevos: 0, yaEstaban: 2, conStockEnOrigen: 0, nuevosConStockEnOtra: 0, nuevosSinStock: 0 });
-  // Archivo de Del Sud: la Adermicina (poco stock en Del Sud) no entra; Actron no hay en Del Sud → entra (otro origen, otra fila)
+  // Archivo de Del Sud: la Adermicina (poco stock en Del Sud) no entra; Actron YA ESTÁ en la lista (vino del archivo de Suizo) → se omite
   r = lista.agregar(await buscarEnTodas([ITEMS[0], ITEMS[1]], SITIOS, consultar), { origen: DELSUD, por: 'jefe', archivo: 'DDS.txt' });
-  assert.deepEqual(r, { nuevos: 1, yaEstaban: 0, conStockEnOrigen: 1, nuevosConStockEnOtra: 1, nuevosSinStock: 0 });
-  assert.equal(lista.listar().length, 3);
-  // Volver a consultar: aparece stock de «Nadie» en SUIZO → ya no está en falta y sale; lo de Del Sud sigue
+  assert.deepEqual(r, { nuevos: 0, yaEstaban: 1, conStockEnOrigen: 1, nuevosConStockEnOtra: 0, nuevosSinStock: 0 });
+  assert.equal(lista.listar().length, 2);                                                    // no se repite por más que sea de otra droguería
+  // Volver a consultar: aparece stock de «Nadie» en SUIZO → ya no está en falta y sale
   CATALOGO.Suizo['7790000000001'] = ['NADIE', 'Disponible'];
   try {
     const act = lista.actualizar(await buscarEnTodas(lista.listar().map(g => ({ ean: g.ean, nombre: g.nombre, cantidad: g.cantidad })), SITIOS, consultar));
     assert.equal(act.resueltos, 1);
-    assert.deepEqual(lista.listar().map(i => [i.nombre, i.origen]), [['ACTRON PED 4%', 'suizo'], ['ACTRON PED 4%', 'delsud']]);
+    assert.deepEqual(lista.listar().map(i => [i.nombre, i.origen]), [['ACTRON PED 4%', 'suizo']]);
   } finally { delete CATALOGO.Suizo['7790000000001']; }
-  lista.quitar('7793640002093', 'delsud');
-  assert.deepEqual(lista.listar().map(i => i.origen), ['suizo']);
-  assert.throws(() => lista.quitar('7793640002093', 'delsud'), /no está en la lista/);
+  lista.quitar('7793640002093');
+  assert.deepEqual(lista.listar(), []);
+  assert.throws(() => lista.quitar('7793640002093'), /no está en la lista/);
   lista.vaciar();
   assert.deepEqual(lista.listar(), []);
 });
@@ -143,16 +143,17 @@ test('HTTP: lista de faltas — el archivo es de una droguería (por su nombre o
 
     const otra = await pedir('/api/faltas/importar', { cookie: enc, cuerpo: { archivo: suizo, nombre: 'pedsec' } });
     assert.deepEqual([otra.body.nuevos, otra.body.yaEstaban], [0, 2]);                           // los mismos productos: se omiten
-    // el mismo contenido, indicando que es de Del Sud (lo elegido manda sobre el nombre) → otra lista de faltas
+    // el mismo contenido pero de Del Sud (lo elegido manda sobre el nombre): Aderm. tiene stock en Del Sud; Actron ya está (de Suizo) → no se repite
     const ds = Buffer.from('7796285286644  1ADERMICINA crx30 g\r\n7793640002093  6ACTRON PED 4% susp\r\n').toString('base64');
     const d = await pedir('/api/faltas/importar', { cookie: enc, cuerpo: { archivo: ds, nombre: 'lista.txt', drogueria: 'delsud' } });
     assert.equal(d.status, 200); assert.equal(d.body.drogueria.nombre, 'Del Sud');
-    assert.deepEqual([d.body.conStockEnOrigen, d.body.nuevos], [1, 1]);                          // Aderm. tiene stock en Del Sud: no entra; Actron sí falta ahí
+    assert.deepEqual([d.body.conStockEnOrigen, d.body.nuevos, d.body.yaEstaban], [1, 0, 1]);
+    assert.equal(d.body.items.length, 2);
 
     const act = await pedir('/api/faltas/actualizar', { cookie: enc, cuerpo: {} });
     assert.equal(act.status, 200); assert.equal(act.body.resueltos, 0);
-    assert.equal((await pedir('/api/faltas/quitar', { cookie: enc, cuerpo: { ean: '9999999999999', origen: 'suizo' } })).status, 400);
-    assert.equal((await pedir('/api/faltas/quitar', { cookie: enc, cuerpo: { ean: '7790000000001', origen: 'suizo' } })).body.items.length, 2);
+    assert.equal((await pedir('/api/faltas/quitar', { cookie: enc, cuerpo: { ean: '9999999999999' } })).status, 400);
+    assert.equal((await pedir('/api/faltas/quitar', { cookie: enc, cuerpo: { ean: '7790000000001' } })).body.items.length, 1);
     assert.equal((await pedir('/api/faltas/vaciar', { cookie: enc, cuerpo: {} })).body.items.length, 0);
   } finally { srv.close(); }
 });

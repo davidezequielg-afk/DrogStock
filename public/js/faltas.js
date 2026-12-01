@@ -1,7 +1,7 @@
 // Pestaña «Lista de faltas»: cada archivo que se importa pertenece a una droguería (pedsec = Suizo, DDS.txt = Del Sud, pedido.txt =
 // Asoprofarma). Cada producto se consulta en todas las droguerías: si tiene stock en la del archivo NO está en falta y no entra; los
 // que faltan quedan guardados en dos secciones: «Hay stock en otra droguería» y «No hay en ninguna droguería». La lista se va
-// completando: un producto que ya está (mismo origen) no se repite. Un recuadro de color por droguería: verde = hay, amarillo = poco, rojo = sin stock,
+// completando: un producto que ya está no se repite (aunque venga de otra droguería). Un recuadro de color por droguería: verde = hay, amarillo = poco, rojo = sin stock,
 // gris = sin datos (no se pudo consultar). Es solo para MIRAR (se puede quitar un producto de la lista): no hay pedidos.
 
 let resumenImportacion = null; // lo que pasó con el último archivo importado
@@ -25,7 +25,7 @@ function seccionFaltas(titulo, ayuda, items, droguerias) {
           <td class="f-prod"><b>${esc(i.nombre)}</b> <span class="chip no">Falta en ${esc(i.origenNombre)}</span><span class="cod">${esc(i.ean)}</span><span class="cod">desde ${esc(fecha(i.agregado))}${i.archivo ? ` · ${esc(i.archivo)}` : ''}</span></td>
           <td class="f-cant">${i.cantidad}</td>
           ${droguerias.map(d => { const e = i.estados[d.id]; return `<td><span class="chip ${claseDe(e)}" title="${esc(e?.nombrePortal || '')}">${esc(etiquetaDe(e))}</span></td>`; }).join('')}
-          <td><button class="btn sec mini" type="button" data-quitar="${esc(i.ean)}" data-origen="${esc(i.origen)}" title="Quitar de la lista">Quitar</button></td></tr>`).join('')}</tbody></table></div>`
+          <td><button class="btn sec mini" type="button" data-quitar="${esc(i.ean)}" title="Quitar de la lista">Quitar</button></td></tr>`).join('')}</tbody></table></div>`
       : '<p class="vacio" style="margin:8px 0">Ninguno por ahora.</p>') + '</div>';
 }
 
@@ -37,7 +37,7 @@ function dibujarFaltas(droguerias, items, mensaje) {
   vista.innerHTML =
     (mensaje ? `<p class="msg ${mensaje.err ? 'err' : ''}">${esc(mensaje.texto)}</p>` : '') +
     `<div class="faltas-cab"><div><h2 style="margin:0 0 2px;font-size:1.125rem">Lista de faltas</h2>
-      <p class="ayuda" style="margin:0">Importá el archivo de una droguería (<b>pedsec</b> = Suizo, <b>DDS.txt</b> = Del Sud, <b>pedido.txt</b> = Asoprofarma). Si el producto tiene stock en <b>esa</b> droguería no está en falta y no aparece; si no, queda en la lista y se ve si otra droguería lo tiene. Los que ya están se omiten.</p></div>
+      <p class="ayuda" style="margin:0">Importá el archivo de una droguería (<b>pedsec</b> = Suizo, <b>DDS.txt</b> = Del Sud, <b>pedido.txt</b> = Asoprofarma). Si el producto tiene stock en <b>esa</b> droguería no está en falta y no aparece; si no, queda en la lista y se ve si otra droguería lo tiene. Si un producto ya está en la lista, se omite (aunque venga de otra droguería).</p></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label class="ayuda" style="margin:0">El archivo es de:
         <select class="campo" id="faltasOrigen" aria-label="Droguería del archivo"><option value="">Automático (por el nombre)</option>${droguerias.map(d => `<option value="${esc(d.id)}" ${origenElegido === d.id ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}</select></label>
       <input type="file" id="faltasArchivo" accept=".txt,.TXT,.csv,text/plain,*/*" hidden>
@@ -65,7 +65,7 @@ function dibujarFaltas(droguerias, items, mensaje) {
   };
   document.querySelectorAll('[data-quitar]').forEach(b => b.onclick = async () => {
     b.disabled = true;
-    try { const res = await api('/api/faltas/quitar', { ean: b.dataset.quitar, origen: b.dataset.origen }); dibujarFaltas(res.droguerias, res.items); }
+    try { const res = await api('/api/faltas/quitar', { ean: b.dataset.quitar }); dibujarFaltas(res.droguerias, res.items); }
     catch (e) { pintarFaltas({ texto: e.message, err: true }); }
   });
   if ($('faltasActualizar')) $('faltasActualizar').onclick = async ev => {

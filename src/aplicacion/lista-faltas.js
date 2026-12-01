@@ -1,7 +1,7 @@
 // CAPA APLICACIÓN: lista de faltas, guardada. Cada archivo que se importa pertenece a UNA droguería (la «de origen»: pedsec = Suizo,
 // DDS.txt = Del Sud, pedido.txt = Asoprofarma), que es donde se quiere comprar. Un producto que tiene stock en su droguería de origen
 // NO está en falta y no entra. Los que faltan en el origen se guardan en dos grupos: los que otra droguería sí tiene y los que no hay
-// en ninguna. Un producto que ya está (mismo código y mismo origen) no se repite, así la lista se va completando con cada archivo.
+// en ninguna. Un producto que ya está NO se repite aunque venga de otra droguería (se omite), así la lista se va completando con cada archivo.
 const hay = e => e?.clase === 'ok' || e?.clase === 'low';
 export const tieneStockEn = (estados, ids) => ids.some(id => hay(estados?.[id]));
 
@@ -23,15 +23,15 @@ export function crearListaFaltas(almacen, { reloj = () => new Date() } = {}) {
     // Devuelve { nuevos, yaEstaban, conStockEnOrigen, nuevosConStockEnOtra, nuevosSinStock }.
     agregar(encontrados, { origen, por = '', archivo = '' } = {}) {
       const d = leer();
-      const ya = new Set(d.items.map(i => `${i.origen}|${i.ean}`));
+      const ya = new Set(d.items.map(i => i.ean));
       const r = { nuevos: 0, yaEstaban: 0, conStockEnOrigen: 0, nuevosConStockEnOtra: 0, nuevosSinStock: 0 };
       for (const p of encontrados) {
         const estados = estadosDe(p);
         if (hay(estados[origen.id])) { r.conStockEnOrigen++; continue; }       // tiene stock donde se compra: no está en falta
-        if (ya.has(`${origen.id}|${p.ean}`)) { r.yaEstaban++; continue; }       // ya estaba en la lista: se omite
+        if (ya.has(p.ean)) { r.yaEstaban++; continue; }                          // ya estaba en la lista (de cualquier droguería): se omite
         const ahora = reloj().toISOString();
         d.items.push({ ean: p.ean, nombre: p.nombre, cantidad: p.cantidad, origen: origen.id, origenNombre: origen.nombre, agregado: ahora, por, archivo, estados, actualizado: ahora });
-        ya.add(`${origen.id}|${p.ean}`); r.nuevos++;
+        ya.add(p.ean); r.nuevos++;
         if (tieneStockEn(estados, Object.keys(estados).filter(id => id !== origen.id))) r.nuevosConStockEnOtra++; else r.nuevosSinStock++;
       }
       almacen.guardar(d);
@@ -55,10 +55,10 @@ export function crearListaFaltas(almacen, { reloj = () => new Date() } = {}) {
       return { resueltos, conStockEnOtra: d.items.filter(i => tieneStockEn(i.estados, otras(i))).length };
     },
 
-    quitar(ean, origen) {
+    quitar(ean) {
       const d = leer();
       const antes = d.items.length;
-      d.items = d.items.filter(i => !(i.ean === ean && i.origen === origen));
+      d.items = d.items.filter(i => i.ean !== ean);
       if (d.items.length === antes) throw new Error('Ese producto no está en la lista.');
       almacen.guardar(d);
     },

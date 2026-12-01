@@ -43,7 +43,8 @@ LISTA DE FALTAS
     aparece. Los que faltan ahi quedan guardados (datos\lista-faltas.json) en dos secciones:
       * "Hay stock en otra drogueria": se ve en cual (verde o amarillo) y se puede quitar con "Quitar".
       * "No hay en ninguna drogueria".
-  - La lista se va completando: si se importa otro archivo, los productos que ya estan se omiten.
+  - La lista se va completando: si se importa otro archivo, los productos que ya estan se omiten, aunque vengan de otra
+    drogueria (un producto nunca aparece dos veces).
   - Recuadro por drogueria: verde (hay), amarillo (poco), rojo (sin stock, tambien si la drogueria no lo tiene) o gris (sin
     datos: no se pudo consultar).
   - "Volver a consultar el stock": lo que ya llego a su drogueria sale de la lista. "Vaciar la lista" borra todo.
