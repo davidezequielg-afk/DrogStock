@@ -367,6 +367,19 @@
     flex: none;
   }
   @keyframes gira { to { transform: rotate(360deg) } }
+  .verif { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle }
+  .verif .spin { width: 13px; height: 13px; border-width: 2px }
+
+  /* ── Contador de páginas (abajo de cada lista) ─────────── */
+  .paginador { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; margin: 14px 0 4px; font-size: .875rem; color: var(--mut) }
+  .pag-nums { display: inline-flex; align-items: center; gap: 4px }
+  .pag-btn { border: 1px solid var(--line); background: transparent; color: var(--tx); border-radius: 8px; min-width: 34px; padding: 6px 10px; font: 500 .875rem var(--body); cursor: pointer; font-variant-numeric: tabular-nums }
+  button.pag-btn:hover { background: var(--ac-soft) }
+  .pag-btn.actual { background: var(--ac); border-color: var(--ac); color: var(--ac-tx); font-weight: 600; cursor: default }
+  .pag-btn.off { opacity: .4; cursor: default }
+  .pag-gap { padding: 0 2px }
+  .pag-cont { flex-basis: 100%; text-align: center; font-variant-numeric: tabular-nums }
+  .pag-cont b { color: var(--tx); font-weight: 600 }
 
   /* ── Agregar al pedido ────────────────────────────────── */
   .acc { display: flex; align-items: center; gap: 10px }

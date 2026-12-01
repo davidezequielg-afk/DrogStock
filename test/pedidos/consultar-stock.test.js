@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { consultarTodos } from '../../src/aplicacion/consultar-stock.js';
+import { consultarTodos, verificarFilas } from '../../src/aplicacion/consultar-stock.js';
 
 // Droguerías de mentira. "libre" busca por nombre y por código; "limitada" solo por código (como Del Sud con la API oficial).
 let n = 0;
@@ -123,4 +123,53 @@ test('verificación por código: una droguería que falló no se vuelve a consul
   const filas = await consultarTodos([rota, sinCodigo], ['x']);
   assert.equal(filas.filter(f => f.drogueria === 'S').length, 1);
   assert.ok(llamadas <= 2);                                                                                  // el intento normal (con su reintento), no uno por código
+});
+
+// --- Búsqueda en dos pasos: primero lo que responden las droguerías, después la confirmación por código de barras ---
+const lotemax = () => {
+  const consultas = [];
+  const asopro = { id: 'asoprofarma', nombre: 'Asoprofarma', url: 'u', user: 'u', pass: 'p', http: { login: async () => ({}), buscar: async (_s, q) => (consultas.push(['asopro', q]), [{ nombre: 'LOTEMAX GTS X 5 ML', stock: 'Disponible', ean: '7790000000011' }]) } };
+  const suizo = { id: 'suizo', nombre: 'Suizo', url: 'u', user: 'u', pass: 'p', http: { login: async () => ({}), buscar: async (_s, q) => {
+    consultas.push(['suizo', q]);
+    return q === '7790000000011' ? [{ nombre: 'LOTEMAX 05% SUS OFT X 5ML', stock: 'Disponible' }] : [{ nombre: 'LOTEMAX 05% SUS OFT X 5ML', stock: 'Disponible' }];
+  } } };
+  return { consultas, sitios: [suizo, asopro] };
+};
+
+test('verificar:false devuelve lo hallado por nombre sin consultas extra por código de barras', async () => {
+  const { consultas, sitios } = lotemax();
+  const filas = await consultarTodos(sitios, ['lotemax'], { verificar: false });
+  assert.equal(consultas.length, 2);                                       // una búsqueda por droguería, nada más
+  assert.ok(filas.every(f => !f.ean || f.drogueria === 'Asoprofarma'));    // Suizo sigue sin código: todavía no se verificó
+});
+
+test('verificarFilas completa después: el resultado es el mismo que verificando en la misma búsqueda', async () => {
+  const rapido = lotemax();
+  const filasRapidas = await consultarTodos(rapido.sitios, ['lotemax'], { verificar: false });
+  const dos = await verificarFilas(rapido.sitios, filasRapidas, ['lotemax']);
+  const junto = await consultarTodos(lotemax().sitios, ['lotemax']);
+  const clave = f => `${f.drogueria}|${f.nombre}|${f.ean ?? ''}|${f.stock}`;
+  assert.deepEqual(dos.map(clave).sort(), junto.map(clave).sort());
+  assert.ok(rapido.consultas.some(([s, q]) => s === 'suizo' && q === '7790000000011'));   // recién en el segundo paso se consultó por código
+});
+
+test('verificarFilas sin nada que verificar (una sola droguería o búsqueda por código) devuelve las filas tal cual', async () => {
+  const { sitios } = lotemax();
+  const filas = await consultarTodos([sitios[0]], ['lotemax'], { verificar: false });
+  assert.deepEqual(await verificarFilas([sitios[0]], filas, ['lotemax']), filas);
+  assert.deepEqual(await verificarFilas(sitios, filas, ['7790000000011']), filas);
+});
+
+test('verificarFilas con soloEans confirma únicamente los códigos pedidos (los de la página que se mira)', async () => {
+  const consultas = [];
+  const asopro = { id: 'asoprofarma', nombre: 'Asoprofarma', url: 'u', user: 'u', pass: 'p', http: { login: async () => ({}), buscar: async () => [] } };
+  const suizo = { id: 'suizo', nombre: 'Suizo', url: 'u', user: 'u', pass: 'p', http: { login: async () => ({}), buscar: async (_s, q) => (consultas.push(q), [{ nombre: `PRODUCTO ${q.slice(-2)} X 30`, stock: 'Disponible' }]) } };
+  const filas = ['11', '22', '33'].map(n => ({ drogueria: 'Asoprofarma', consulta: 'prod', nombre: `PRODUCTO ${n} COMP`, stock: 'Disponible', ean: `77900000000${n}` }));
+  const r = await verificarFilas([suizo, asopro], filas, ['prod'], ['7790000000022', '  ', 'x']);
+  assert.deepEqual(consultas, ['7790000000022']);                                                  // solo ese código, no los otros dos
+  assert.equal(r.filter(f => f.drogueria === 'Suizo').length, 1);
+  assert.equal(r.find(f => f.drogueria === 'Suizo').ean, '7790000000022');
+  consultas.length = 0;
+  await verificarFilas([suizo, asopro], filas, ['prod']);                                          // sin soloEans: todos, como antes
+  assert.equal(consultas.length, 3);
 });

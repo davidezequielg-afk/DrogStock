@@ -50,7 +50,7 @@ async function porCodigosDeOtros(sitio, q, esperarOtros, aviso, indice, estadoIn
   if (!eans.length) return [filaAviso(sitio.nombre, q, avisoSinCodigos(q, aviso, estadoIndice))];
   for (const e of eans) intentados?.add(`${sitio.nombre}|${q}|${normalizarEan(e)}`);   // ya se probó este código en esta droguería: la verificación no lo repite
   // Los códigos pueden ser de barras o de material (6 dígitos): solo los de barras se guardan como `ean`.
-  const crudas = (await conTope(eans, 8, codigo => buscarConSesion(sitio, codigo).then(items => items.map(i => ({ ...(normalizarEan(codigo) && { ean: normalizarEan(codigo) }), ...i })), () => []))).flat();
+  const crudas = (await conTope(eans, 20, codigo => buscarConSesion(sitio, codigo).then(items => items.map(i => ({ ...(normalizarEan(codigo) && { ean: normalizarEan(codigo) }), ...i })), () => []))).flat();
   const vistos = new Set();
   const halladas = crudas.filter(i => { const k = i.codigo ?? i.nombre; if (vistos.has(k)) return false; vistos.add(k); return true; }); // el mismo producto por dos caminos no se repite
   return halladas.length ? halladas.map(i => filaProducto(sitio.nombre, q, i)) : [filaSinResultados(sitio.nombre, q)];
@@ -99,17 +99,27 @@ async function consultarPorHttp(sitio, productos, esperarOtros = async () => [],
 // solo si eso no alcanza espera a que terminen las demás para probar con sus códigos de barras.
 // opciones.indice(consulta) -> códigos (de barras o de material) del catálogo/lista cuyo nombre coincide (opcional).
 // opciones.estadoIndice() -> { catalogo, lista }: cuántos productos hay cargados (para explicar qué falta si no se encuentra nada).
-export async function consultarTodos(sitios, productos, { indice, estadoIndice } = {}) {
+// opciones.verificar (por defecto true): confirma por código de barras lo encontrado por nombre. La pantalla lo pide aparte
+// (verificarFilas) para mostrar primero los resultados y completar después, sin hacer esperar la búsqueda.
+export async function consultarTodos(sitios, productos, { indice, estadoIndice, verificar = true } = {}) {
   const limitadas = sitios.filter(s => s.soloCodigos);
   const libres = sitios.filter(s => !limitadas.includes(s));
   const filasLibres = libres.map(s => consultarPorHttp(s, productos));
-  const todasLibres = Promise.all(filasLibres).then(f => f.flat()); // nunca rechaza: consultarPorHttp captura sus errores
+  // Las droguerías de solo códigos esperan únicamente a quien informa códigos de barras (el catálogo de Asoprofarma), no a todas.
+  const aportanCodigos = libres.map((s, i) => [s, i]).filter(([s]) => s.http.catalogoProductos);
+  const esperar = aportanCodigos.length ? aportanCodigos.map(([, i]) => filasLibres[i]) : filasLibres;
+  const todasLibres = Promise.all(esperar).then(f => f.flat()); // nunca rechaza: consultarPorHttp captura sus errores
   const intentados = new Set();
   const filasLimitadas = limitadas.map(s => consultarPorHttp(s, productos, () => todasLibres, indice, estadoIndice?.(), intentados));
   const [resLibres, resLimitadas] = await Promise.all([Promise.all(filasLibres), Promise.all(filasLimitadas)]);
   const porSitio = new Map([...libres.map((s, i) => [s, resLibres[i]]), ...limitadas.map((s, i) => [s, resLimitadas[i]])]);
-  return verificarPorCodigo(sitios, sitios.flatMap(s => porSitio.get(s)), productos, intentados);
+  const filas = sitios.flatMap(s => porSitio.get(s));
+  return verificar ? verificarPorCodigo(sitios, filas, productos, intentados) : filas;
 }
+
+// Verifica por código de barras filas ya obtenidas (las manda la pantalla después de mostrar los resultados). Devuelve las filas completas.
+// `soloEans` limita la verificación a esos códigos (los de la página de productos que se está mirando).
+export const verificarFilas = (sitios, filas, productos, soloEans = null) => verificarPorCodigo(sitios, filas, productos, new Set(), soloEans);
 
 // --- Verificación por código de barras ------------------------------------------------------------------------------------------
 // Una búsqueda por NOMBRE trae, de las droguerías que lo informan (Asoprofarma), el código de barras de cada producto. Con esos
@@ -118,12 +128,14 @@ export async function consultarTodos(sitios, productos, { indice, estadoIndice }
 export const MAX_VERIFICAR = 20; // códigos que se verifican por búsqueda
 const claveDeNombre = n => String(n ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-async function verificarPorCodigo(sitios, filas, productos, intentados = new Set()) {
+// `soloEans`: si se indica, se verifican únicamente esos códigos (la pantalla confirma de a una página de productos por vez).
+async function verificarPorCodigo(sitios, filas, productos, intentados = new Set(), soloEans = null) {
   const extra = [];
+  const elegidos = soloEans && new Set(soloEans.map(normalizarEan).filter(Boolean));
   for (const q of new Set(productos)) {
     if (esCodigo(q)) continue;
     const suyas = filas.filter(f => f.consulta === q && f.nombre !== '-');
-    const eans = [...new Set(suyas.map(f => normalizarEan(f.ean)).filter(Boolean))].slice(0, MAX_VERIFICAR);
+    const eans = [...new Set(suyas.map(f => normalizarEan(f.ean)).filter(e => e && (!elegidos || elegidos.has(e))))].slice(0, MAX_VERIFICAR);
     if (!eans.length) continue;
     await Promise.all(sitios.map(async sitio => {
       const faltan = eans.filter(e => !suyas.some(f => f.drogueria === sitio.nombre && normalizarEan(f.ean) === e) && !intentados.has(`${sitio.nombre}|${q}|${e}`));

@@ -9,7 +9,7 @@ import { estadoSesiones, verificarSesion, necesitaLoginManual } from '../../apli
 import { crearHistorialSesiones } from '../../aplicacion/historial-sesiones.js';
 import { sitioConfigurado } from '../../dominio/resultado.js';
 import { cargarSitios } from '../../aplicacion/catalogo.js';
-import { consultarTodos } from '../../aplicacion/consultar-stock.js';
+import { consultarTodos, verificarFilas } from '../../aplicacion/consultar-stock.js';
 import { crearUsuarios } from '../../aplicacion/usuarios.js';
 import { normalizarEan } from '../../dominio/codigo-barras.js';
 import { crearProductos } from '../../aplicacion/productos.js';
@@ -47,6 +47,7 @@ export function crearManejador({
   catalogoExterno = crearCatalogoExterno(coleccionJson('catalogo-externo')),
   cargarCatalogo = () => cargarCatalogoDeDrogueria({ sitios: sitios(), catalogo: catalogoExterno }),
   consultar = consultarTodos,
+  verificarProductos = verificarFilas,
   permisos = crearPermisos(coleccionJson('permisos')),
   eventos = crearEventos({ vigente: u => usuarios.obtener(u) }),
   vigilante = crearVigilanteDeCodigo(path.join(RAIZ, 'src')),
@@ -153,10 +154,32 @@ export function crearManejador({
         };
         const estadoIndice = () => ({ catalogo: catalogoExterno.resumen().total + catalogoDds.estado().productos, lista: productos.listar().length });
         const t0 = Date.now();
-        const filas = await consultar(elegidos, consultas, { indice, estadoIndice });
+        // Rápido: se devuelve apenas responden las droguerías. La confirmación por código de barras se pide aparte
+        // (/api/stock/verificar) para que la pantalla muestre los resultados sin esperarla.
+        const filas = await consultar(elegidos, consultas, { indice, estadoIndice, verificar: false });
         const ms = Date.now() - t0;
         aprender(filas);
         return json(res, 200, { filas, ms });
+      } catch (e) {
+        console.error(e);
+        return json(res, 500, { error: e.message.split('\n')[0] });
+      }
+    }
+
+    // Segundo paso de la búsqueda por nombre: con los productos ya mostrados, confirma por código de barras en las droguerías
+    // que no los trajeron y devuelve la lista completa (la pantalla la vuelve a dibujar). Si falla, queda lo que ya se ve.
+    if (req.method === 'POST' && url === '/api/stock/verificar') {
+      const { productos: pedidas = [], sitios: ids = [], filas: actuales = [], eans: pedidos = null } = await leerBody(req);
+      const consultas = pedidas.map(p => String(p).trim()).filter(Boolean).slice(0, 50);
+      const elegidos = sitios().filter(s => ids.includes(s.id));
+      if (!consultas.length || !elegidos.length || !Array.isArray(actuales)) return json(res, 400, { error: 'Faltan datos para verificar.' });
+      const filasValidas = actuales.slice(0, 3000).filter(f => f && typeof f === 'object' && typeof f.consulta === 'string' && typeof f.drogueria === 'string' && typeof f.nombre === 'string');
+      try {
+        const t0 = Date.now();
+        const soloEans = Array.isArray(pedidos) ? pedidos.slice(0, 200).map(String) : null;   // (opcional) solo los códigos de la página que se está mirando
+        const filas = await verificarProductos(elegidos, filasValidas, consultas, soloEans);
+        aprender(filas);
+        return json(res, 200, { filas, ms: Date.now() - t0 });
       } catch (e) {
         console.error(e);
         return json(res, 500, { error: e.message.split('\n')[0] });
