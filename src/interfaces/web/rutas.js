@@ -5,6 +5,8 @@ import { RAIZ } from '../../config/entorno.js';
 import { puedeResolver } from '../../dominio/pedido.js';
 import { PERMISOS } from '../../dominio/permisos.js';
 import { crearPermisos } from '../../aplicacion/permisos.js';
+import { estadoSesiones, verificarSesion, necesitaLoginManual } from '../../aplicacion/sesiones.js';
+import { crearHistorialSesiones } from '../../aplicacion/historial-sesiones.js';
 import { sitioConfigurado } from '../../dominio/resultado.js';
 import { cargarSitios } from '../../aplicacion/catalogo.js';
 import { consultarTodos } from '../../aplicacion/consultar-stock.js';
@@ -61,6 +63,10 @@ export function crearManejador({
   limiteUsuario = crearLimite({ intentos: 20, ventanaMs: 15 * 60_000 }), // contra quien prueba claves desde varias IP
   sitios = () => cargarSitios(true),
   accesoOk = autorizado,
+  historialSesiones = crearHistorialSesiones(coleccionJson('historial-sesiones')),
+  // Cómo se inicia sesión en una droguería de login manual: abre la ventana en la PC servidor (se puede reemplazar en pruebas).
+  abrirLogin = async sitio => { const { abrirVentanaManual } = await import('../../infraestructura/navegador/sesion-manual.js'); return abrirVentanaManual(sitio); },
+  verificar = verificarSesion,
   sistema = null, // { apagar(), reiniciar() }: lo arma servidor.js (quien conoce el proceso real)
 } = {}) {
   // Falla con un mensaje claro (400) en vez de un error genérico.
@@ -160,6 +166,9 @@ export function crearManejador({
         return json(res, 500, { error: e.message.split('\n')[0] });
       }
     }
+
+    // Qué droguerías de login manual tienen la sesión iniciada. Es público: sin esto, una droguería sin sesión simplemente no aparece.
+    if (req.method === 'GET' && url === '/api/sesiones') return json(res, 200, estadoSesiones(sitios()));
 
     if (req.method === 'GET' && url === '/api/yo') {
       const n = sesiones.usuarioDe(tokenDe(req));
@@ -445,6 +454,27 @@ export function crearManejador({
       json(res, 200, { ok: true, accion: apagar ? 'apagar' : 'reiniciar' });
       res.on('finish', () => setTimeout(() => (apagar ? sistema.apagar() : sistema.reiniciar()), 300));
       return;
+    }
+
+    // --- Sesiones de las droguerías con captcha o código por mail (solo admin) ---
+    const sesionDeSitio = url.match(/^\/api\/sesiones\/([a-z0-9_-]+)\/(iniciar|verificar)$/i);
+    if (req.method === 'GET' && url === '/api/sesiones/historial') {
+      if (!esAdmin) return soloAdmin();
+      return json(res, 200, historialSesiones.resumen());
+    }
+    if (req.method === 'POST' && sesionDeSitio) {
+      if (!esAdmin) return soloAdmin();
+      const sitio = sitios().find(x => x.id === sesionDeSitio[1] && necesitaLoginManual(x));
+      if (!sitio) return json(res, 404, { error: 'Esa droguería no usa inicio de sesión manual.' });
+      return intentar(res, async () => {
+        if (sesionDeSitio[2] === 'iniciar') {
+          if (!sitio.url) throw new Error(`Falta ${sitio.id.toUpperCase()}_URL en el archivo .env.`);
+          const r = await abrirLogin(sitio);
+          console.log(`[sesiones] ${yo.usuario} abrió el inicio de sesión de ${sitio.nombre}`);
+          return json(res, 200, { yaAbierta: Boolean(r?.yaAbierta) });
+        }
+        return json(res, 200, await verificar(sitio));
+      });
     }
 
     // --- Permisos por rol (solo admin) ---

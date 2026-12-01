@@ -5,7 +5,8 @@ import { openSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
 import { entorno } from '../../config/entorno.js';
 import { cargarSitios } from '../../aplicacion/catalogo.js';
-import { mantenerSesiones } from '../../aplicacion/sesiones.js';
+import { mantenerSesiones, configurarSesiones } from '../../aplicacion/sesiones.js';
+import { crearHistorialSesiones } from '../../aplicacion/historial-sesiones.js';
 import { crearUsuarios } from '../../aplicacion/usuarios.js';
 import { coleccionJson } from '../../infraestructura/almacen/coleccion.js';
 import { crearFaltantes } from '../../aplicacion/faltantes.js';
@@ -53,7 +54,9 @@ export async function iniciarServidor() {
       process.exit(0);
     }),
   };
-  servidor = http.createServer(crearManejador({ usuarios, faltantes, eventos, consultar: consultarTodos, estadoSeguimiento: seguimiento.estado, sistema, permisos }));
+  const historialSesiones = crearHistorialSesiones(coleccionJson('historial-sesiones'));
+  configurarSesiones({ historial: historialSesiones, alCambiar: () => eventos.publicar({ tipo: 'sesiones' }) });
+  servidor = http.createServer(crearManejador({ usuarios, faltantes, eventos, historialSesiones, consultar: consultarTodos, estadoSeguimiento: seguimiento.estado, sistema, permisos }));
   servidor
     .on('error', e => {
       if (e.code === 'EADDRINUSE') { // ya hay un servidor en ese puerto: este proceso no hace falta

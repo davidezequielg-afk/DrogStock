@@ -12,6 +12,7 @@ async function pintarAdministracion(mensaje) {
     permisos.map(p => `<tr style="border-top:1px solid var(--line,#e2e8f0)"><td style="padding:10px 4px"><b>${esc(p.nombre)}</b><div class="ayuda" style="margin:2px 0 0">${esc(p.ayuda)}</div></td>` +
       columnas.map(r => `<td style="text-align:center"><input type="checkbox" data-rol="${r}" data-permiso="${p.id}" ${roles[r][p.id] ? 'checked' : ''} aria-label="${esc(p.nombre)} para ${NOMBRE_ROL[r] || r}"></td>`).join('') + '</tr>').join('') +
     '</tbody></table></div>';
+  html += await htmlSesionesAdmin().catch(() => '');
   $('vAdmin').innerHTML = html;
   document.querySelectorAll('#vAdmin [data-permiso]').forEach(c => c.onchange = async () => {
     c.disabled = true;

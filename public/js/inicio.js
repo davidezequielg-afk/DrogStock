@@ -16,6 +16,8 @@ $('salir').onclick = async () => { await fetch('/api/logout', { method: 'POST' }
 
 api('/api/yo').then(u => {
   yo = u;
+  pintarAvisoSesiones();
+  setInterval(pintarAvisoSesiones, 60_000); // quien no inició sesión no recibe avisos en vivo: se actualiza solo cada minuto
   const conSesion = Boolean(u.usuario);
   $('entrar').hidden = conSesion;
   $('saludo').hidden = $('salir').hidden = !conSesion;

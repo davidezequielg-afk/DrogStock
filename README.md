@@ -280,3 +280,10 @@ Al enviar un pedido se muestra su número en «Mis pedidos». Mientras todas sus
 `scripts\verificar-login.bat` (o `node scripts/verificar-login.js`) pregunta la URL del login, el usuario y la clave, abre una ventana y hace **un solo intento** de entrar, como lo haría una persona. Informa si la página tiene captcha, si pidió un **código por mail** y si se pudo entrar. No resuelve ni evade nada: si aparece un captcha o el pedido de código, espera (5 minutos por defecto, `--espera=600` para más) a que lo completes vos en la ventana, y al terminar la deja abierta 60 s más (`--cierre=`).
 
 El navegador de la prueba se guarda en `perfiles/verificacion`. **Repetí la prueba con el mismo perfil**: si la segunda vez no pide el código, el portal recuerda el navegador (el código se pide una sola vez); si lo pide de nuevo, lo pide en cada ingreso. Necesita Chrome o Edge instalado.
+
+## Sesión de Asoprofarma (captcha + código por mail)
+
+Asoprofarma pide captcha y un código por mail en cada ingreso nuevo. Una persona inicia sesión **una vez** y después el programa renueva la sesión solo, por HTTP. Cuando la sesión vence del todo:
+- Aparece un **aviso rojo** arriba de todas las pantallas («Asoprofarma: no hay sesión iniciada…»), para que nadie se entere porque una búsqueda no trae nada.
+- El **administrador** ve el botón **«Iniciar sesión en Asoprofarma»**: abre la ventana en la PC servidor; ahí se escribe el usuario, el captcha y el código del mail, y después se toca **«Ya inicié sesión»** para confirmarlo.
+- En **Administración → Sesiones de las droguerías con captcha** queda el historial: cuántas sesiones cerraron y cuánto duró cada una (promedio, la más larga y las últimas), para saber cada cuánto hay que repetirlo.

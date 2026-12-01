@@ -22,10 +22,44 @@ export function sesionDe(sitio) {
 export const descartarSesion = sitio => SESIONES.delete(sitio.id);
 
 const ESTADOS = new Map();
+const DETALLE = new Map(); // id -> { estado: 'activa' | 'sin_sesion', mensaje, desde }
+let historial = null;      // opcional: registra cuánto duró cada sesión
+let alCambiarEstado = () => {};
+
+// Lo llama servidor.js: { historial, alCambiar(id) } para llevar el historial y avisar a las pantallas.
+export function configurarSesiones({ historial: h = null, alCambiar = () => {} } = {}) { historial = h; alCambiarEstado = alCambiar; }
+
 function avisarCambio(sitio, mensaje) {
   if (ESTADOS.get(sitio.id) === mensaje) return;
   ESTADOS.set(sitio.id, mensaje);
   console.log(`[${sitio.nombre}] ${mensaje}`);
+  const previo = DETALLE.get(sitio.id);
+  if (mensaje === 'sesión activa') {
+    let desde = new Date().toISOString();
+    try { desde = historial?.abrir(sitio.id) ?? desde; } catch (e) { console.error('[sesiones]', e.message); }
+    DETALLE.set(sitio.id, { estado: 'activa', mensaje, desde });
+  } else {
+    // Se perdió una sesión que estaba activa: queda anotado cuánto duró.
+    if (previo?.estado === 'activa') { try { historial?.cerrar(sitio.id, sitio.nombre, mensaje); } catch (e) { console.error('[sesiones]', e.message); } }
+    DETALLE.set(sitio.id, { estado: 'sin_sesion', mensaje, desde: previo?.estado === 'sin_sesion' ? previo.desde : new Date().toISOString() });
+  }
+  try { alCambiarEstado(sitio.id); } catch { /* un aviso fallido no debe afectar a la sesión */ }
+}
+
+// Estado de las droguerías cuyo login hace una persona (captcha / código por mail): lo que ve la pantalla.
+export const necesitaLoginManual = s => Boolean(s.manual) && !s.soloCodigos;
+export function estadoSesiones(sitios) {
+  return sitios.filter(necesitaLoginManual).map(s => {
+    const d = DETALLE.get(s.id);
+    return { id: s.id, nombre: s.nombre, estado: d?.estado ?? 'desconocido', desde: d?.desde ?? null };
+  });
+}
+
+// Vuelve a comprobar ahora si hay sesión (después de que alguien inició sesión en la ventana).
+export async function verificarSesion(sitio) {
+  descartarSesion(sitio);
+  try { await sesionDe(sitio); avisarCambio(sitio, 'sesión activa'); return { ok: true }; }
+  catch (e) { const m = String(e.message).split('\n')[0]; avisarCambio(sitio, `sin sesión: ${m}`); return { ok: false, motivo: m }; }
 }
 
 // Inicia sesión por adelantado y la mantiene: ninguna búsqueda paga el login.

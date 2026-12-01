@@ -46,5 +46,6 @@ function conectarEnVivo() {
     if (d.aviso) aviso(d.aviso);
     if (d.tipo === 'pedidos' || d.tipo === 'faltantes') refrescarPedidos();
     if (d.tipo === 'productos') refrescarProductos();
+    if (d.tipo === 'sesiones') { pintarAvisoSesiones(); if (!$('vAdmin').hidden) pintarAdministracion().catch(() => {}); }
   };
 }
