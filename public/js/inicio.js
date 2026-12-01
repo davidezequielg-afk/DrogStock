@@ -3,7 +3,7 @@
 function ver(v, mensaje) {
   for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', t.dataset.v === v);
   for (const [id, nombre] of [['vStock', 'stock'], ['vFaltas', 'faltas'], ['vProductos', 'productos'], ['vUsuarios', 'usuarios'], ['vAdmin', 'admin']]) $(id).hidden = nombre !== v;
-  if (v === 'faltas') pintarFaltas();
+  if (v === 'faltas') pintarFaltas().catch(e => { $('vFaltas').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
   if (v === 'productos') pintarProductos().catch(e => { $('vProductos').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
   if (v === 'admin') pintarAdministracion().catch(e => { $('vAdmin').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
   if (v === 'usuarios') pintarUsuarios().catch(e => { $('vUsuarios').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });

@@ -32,7 +32,6 @@ test('HTTP: el admin define quién ve la lista de faltas; la lista de productos 
   const base = `http://127.0.0.1:${srv.address().port}`;
   const entrar = async u => (await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: u, clave: '1234' }) })).headers.get('set-cookie').split(';')[0];
   const llamar = async (ruta, cookie, cuerpo) => { const r = await fetch(base + ruta, { method: cuerpo ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', cookie }, body: cuerpo && JSON.stringify(cuerpo) }); return { status: r.status, body: await r.json().catch(() => null) }; };
-  const archivo = Buffer.from('7796285286644ADERMICINA crx30 g            001\r\n').toString('base64');
   try {
     const [jefe, enc, ana] = [await entrar('jefe'), await entrar('enc'), await entrar('ana')];
     // solo el admin ve y cambia los permisos
@@ -43,12 +42,12 @@ test('HTTP: el admin define quién ve la lista de faltas; la lista de productos 
     assert.equal((await llamar('/api/yo', ana)).body.permisos.faltas, false);
     assert.equal((await llamar('/api/yo', enc)).body.permisos.faltas, true);
     // el servidor hace cumplir el permiso de la lista de faltas
-    assert.equal((await llamar('/api/faltas/buscar', ana, { archivo })).status, 403);
-    assert.equal((await llamar('/api/faltas/buscar', enc, { archivo })).status, 200);
+    assert.equal((await llamar('/api/faltas', ana)).status, 403);
+    assert.equal((await llamar('/api/faltas', enc)).status, 200);
     assert.equal((await llamar('/api/permisos', jefe, { rol: 'usuario', permisos: { faltas: true } })).status, 200);
     assert.equal((await llamar('/api/permisos', jefe, { rol: 'encargado', permisos: { faltas: false } })).status, 200);
-    assert.equal((await llamar('/api/faltas/buscar', ana, { archivo })).status, 200);
-    assert.equal((await llamar('/api/faltas/buscar', enc, { archivo })).status, 403);
+    assert.equal((await llamar('/api/faltas', ana)).status, 200);
+    assert.equal((await llamar('/api/faltas', enc)).status, 403);
     // la lista de productos y los catálogos son solo del administrador: no hay permiso que lo cambie
     assert.equal((await llamar('/api/productos', enc)).status, 403);
     assert.equal((await llamar('/api/productos', ana)).status, 403);

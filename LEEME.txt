@@ -37,8 +37,13 @@ LISTA DE PRODUCTOS (solo administrador)
     (hace falta Asoprofarma configurada y con sesion iniciada). Repetirlo de vez en cuando.
 
 LISTA DE FALTAS
-  - Pestana "Lista de faltas": se importa el archivo de faltas (formato de Suizo) y se ve, en una linea por producto,
-    si hay stock en cada drogueria: recuadro verde (hay), amarillo (poco), rojo (sin stock) o gris (no aparece / sin datos).
+  - Pestana "Lista de faltas": se importa el archivo de faltas (formato de Suizo). Cada producto se consulta solo en todas las
+    droguerias y a la lista entran UNICAMENTE los que no tienen stock en ninguna.
+  - La lista queda guardada (datos\lista-faltas.json) y se va completando: si se importa otro archivo, los productos que ya
+    estan se omiten.
+  - Recuadro por drogueria: verde (hay), amarillo (poco), rojo (sin stock) o gris (no aparece / sin datos).
+  - "Volver a consultar el stock" actualiza todo y marca "Ya hay stock" lo que aparecio. "Quitar" saca un producto y
+    "Vaciar la lista" borra todo.
   - La ven los encargados y el administrador; el administrador puede cambiarlo en la pestana "Administracion".
 
 USUARIOS Y PERMISOS
