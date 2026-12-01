@@ -53,3 +53,9 @@ test('combinar une candidatos con los precios por troquel y limpia el nombre', (
   ]);
   assert.equal(combinar(cands, undefined)[0].stock, 'Sin dato');
 });
+
+test('filtrarCatalogo: lo que EMPIEZA con lo escrito va primero (buscando «lot» antes LOTRIAL que AUSTRALIAN GOLD LOTION)', () => {
+  const cat = [{ n: 'AUSTRALIAN GOLD LOTION INST', d: '' }, { n: 'BROWN BEE TAN LOTION', d: '' }, { n: 'LOTRIAL 10 MG', d: '' }, { n: 'CHER BODY LOT X100', d: '' }, { n: 'LOTUS CREMA', d: '' }, { n: 'ÁLOTO X', d: '' }];
+  assert.deepEqual(filtrarCatalogo(cat, 'lot').map(p => p.n), ['LOTRIAL 10 MG', 'LOTUS CREMA', 'ÁLOTO X', 'AUSTRALIAN GOLD LOTION INST', 'BROWN BEE TAN LOTION', 'CHER BODY LOT X100']);
+  assert.deepEqual(filtrarCatalogo(cat, 'LÓT').map(p => p.n).slice(0, 2), ['LOTRIAL 10 MG', 'LOTUS CREMA']);   // sin tildes ni mayúsculas
+});

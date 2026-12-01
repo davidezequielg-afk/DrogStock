@@ -3,11 +3,12 @@ import { SesionHttp, limpiarHtml } from '../http/sesion-http.js';
 import { esCodigo, MAX_RESULTADOS } from '../../dominio/resultado.js';
 
 // La búsqueda de Suizo es un formulario POST a /stock.
-export function formularioBusqueda(consulta) {
+// modo 'empieza' usa el campo «empieza con» del portal (para traer primero lo que EMPIEZA con lo escrito).
+export function formularioBusqueda(consulta, modo = 'contiene') {
   return esCodigo(consulta)
     ? { 'buscar[codigo]': consulta, 'buscar[tipo_codigo]': '0', 'buscar[tipo_busqueda]': 'codigo', buscarbtn: 'Buscar' }
     : {
-        'buscar[contiene]': consulta, 'buscar[empieza_con]': '', 'buscar[laboratorio]': '',
+        'buscar[contiene]': modo === 'empieza' ? '' : consulta, 'buscar[empieza_con]': modo === 'empieza' ? consulta : '', 'buscar[laboratorio]': '',
         'buscar[rubro_especialidades]': '1', 'buscar[rubro_perfumeria]': '1',
         'buscar[tipo_busqueda]': 'palabra', buscarbtn: 'Buscar',
       };
@@ -49,10 +50,38 @@ async function login(sitio) {
   return ses;
 }
 
-async function buscar(ses, consulta) {
-  const { html } = await ses.pedir(new URL('/stock', ses.base).href, { metodo: 'POST', form: formularioBusqueda(consulta) });
+async function pedirProductos(ses, form) {
+  const { html } = await ses.pedir(new URL('/stock', ses.base).href, { metodo: 'POST', form });
   if (/name="pass"/.test(html)) throw new Error('La sesión se cerró');
   return extraerProductos(html);
+}
+
+const sinTildes = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+// Une los resultados: primero los que EMPIEZAN con lo escrito y después los demás (sin repetir), hasta MAX_RESULTADOS.
+export function unirResultados(empiezan, contienen, consulta) {
+  const q = sinTildes(consulta);
+  const vistos = new Set();
+  const out = [];
+  for (const p of [...empiezan.filter(p => sinTildes(p.nombre).startsWith(q)), ...contienen]) {
+    const k = sinTildes(p.nombre);
+    if (vistos.has(k)) continue;
+    vistos.add(k); out.push(p);
+  }
+  return out.slice(0, MAX_RESULTADOS);
+}
+
+// Suizo devuelve solo los primeros resultados y en orden alfabético: buscando «lot» salían antes «AUSTRALIAN GOLD LOTION…» y lo
+// que EMPIEZA con «lot» (LOTRIAL…) quedaba afuera. Por eso se piden dos búsquedas: «empieza con» y «contiene», y se muestran primero
+// las que empiezan.
+async function buscar(ses, consulta) {
+  const q = String(consulta ?? '').trim();
+  if (esCodigo(q)) return pedirProductos(ses, formularioBusqueda(q));
+  const [empiezan, contienen] = await Promise.all([
+    pedirProductos(ses, formularioBusqueda(q, 'empieza')).catch(e => { if (/sesión/i.test(e.message)) throw e; return []; }),  // si esa búsqueda falla, se sigue con la otra
+    pedirProductos(ses, formularioBusqueda(q)),
+  ]);
+  return unirResultados(empiezan, contienen, q);
 }
 
 export const suizo = {

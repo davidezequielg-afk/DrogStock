@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extraerProductos, formularioBusqueda, estadoDeStock } from '../../src/infraestructura/portales/suizo.js';
+import { suizo, extraerProductos, formularioBusqueda, estadoDeStock, unirResultados } from '../../src/infraestructura/portales/suizo.js';
 
 // Fragmento mínimo con la forma real de la tabla de Suizo: 7ª columna = stock.
 const fila = (nombreHtml, stock) => `<tr class="even"><td><input></td><td></td>${nombreHtml}<td></td><td class="d dto">36,10</td><td class="m"><b></b></td><td class="d">${stock}</td><td></td></tr>`;
@@ -53,4 +53,51 @@ test('sin URL en el .env (instalación con setup.exe) cada portal usa su direcci
   } finally {
     for (const [k, v] of [['SUIZO_URL', guardado.s], ['ASOPROFARMA_URL', guardado.a], ['SUIZO_USER', previo.su], ['SUIZO_PASS', previo.sp]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
+});
+
+// --- Buscar por las primeras letras: lo que EMPIEZA con lo escrito va primero (el portal devuelve pocos y en orden alfabético) ---
+const tabla = nombres => `<table><tbody id="tbl-art">${nombres.map(([n, st]) => fila(`<td class="t1"><a class="fbox" href="https://x/stock/verArticuloDetalle&amp;codigo=1">${n}</a></td>`, st)).join('')}</tbody></table>`;
+const ALFABETICO = [['AUSTRALIAN GOLD LOTION INST', 'No'], ['BROWN BEE GRADUAL TAN LOTION', 'Si'], ['CHER ONYX BODY LOT X100', 'No']]; // «contiene lot», en orden alfabético
+const CON_LOT = [['LOTRIAL 5 MG X 60', 'Si'], ['LOTRIAL 10 MG X 30', 'No'], ['LOTUS CREMA', 'Pocos']];                     // «empieza con lot»
+
+function sesionFalsa({ empieza = CON_LOT, contiene = ALFABETICO, falla = false } = {}) {
+  const pedidos = [];
+  return { pedidos, base: 'https://x/', pedir: async (_url, { form }) => {
+    pedidos.push(form);
+    if (form['buscar[empieza_con]']) { if (falla) throw new Error('el portal no entendió'); return { html: tabla(empieza) }; }
+    return { html: tabla(contiene) };
+  } };
+}
+
+test('buscar por nombre: se piden «empieza con» y «contiene», y lo que EMPIEZA con lo escrito sale primero', async () => {
+  const ses = sesionFalsa();
+  const r = await suizo.http.buscar(ses, 'lot');
+  assert.equal(ses.pedidos.length, 2);
+  assert.ok(ses.pedidos.some(f => f['buscar[empieza_con]'] === 'lot' && f['buscar[contiene]'] === ''));
+  assert.ok(ses.pedidos.some(f => f['buscar[contiene]'] === 'lot' && f['buscar[empieza_con]'] === ''));
+  assert.deepEqual(r.map(p => p.nombre), ['LOTRIAL 5 MG X 60', 'LOTRIAL 10 MG X 30', 'LOTUS CREMA', 'AUSTRALIAN GOLD LOTION INST', 'BROWN BEE GRADUAL TAN LOTION', 'CHER ONYX BODY LOT X100']);
+});
+
+test('buscar por nombre: si la búsqueda «empieza con» falla o el portal la ignora, no se muestra nada de más ni se pierde lo demás', async () => {
+  assert.deepEqual((await suizo.http.buscar(sesionFalsa({ falla: true }), 'lot')).map(p => p.nombre), ALFABETICO.map(x => x[0]));   // falla: queda la de «contiene»
+  // el portal ignora el campo y devuelve cualquier cosa: solo valen los que de verdad empiezan con lo escrito
+  const r = await suizo.http.buscar(sesionFalsa({ empieza: ALFABETICO }), 'lot');
+  assert.deepEqual(r.map(p => p.nombre), ALFABETICO.map(x => x[0]));
+});
+
+test('buscar por código: una sola consulta, sin «empieza con»', async () => {
+  const ses = sesionFalsa({ contiene: [['ADERMICINA CR X 30', 'Si']] });
+  const r = await suizo.http.buscar(ses, '7796285286644');
+  assert.equal(ses.pedidos.length, 1);
+  assert.equal(r.length, 1);
+});
+
+test('unirResultados: sin repetidos, ignora tildes y mayúsculas, y respeta el máximo', () => {
+  const emp = [{ nombre: 'LÓTRIAL 5', stock: 'x' }, { nombre: 'OTRA COSA', stock: 'x' }];
+  const con = [{ nombre: 'lotrial 5', stock: 'y' }, ...Array.from({ length: 40 }, (_, i) => ({ nombre: 'Z LOT ' + i, stock: 'y' }))];
+  const r = unirResultados(emp, con, 'lot');
+  assert.equal(r[0].stock, 'x');                      // el que empieza con «lot» va primero y no se repite
+  assert.equal(r.filter(p => p.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() === 'lotrial 5').length, 1);
+  assert.ok(!r.some(p => p.nombre === 'OTRA COSA'));  // no empieza con «lot»: no entra por «empieza con»
+  assert.equal(r.length, 30);
 });

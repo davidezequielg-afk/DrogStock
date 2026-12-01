@@ -27,10 +27,12 @@ export function filtrarCatalogo(catalogo, consulta, max = MAX_RESULTADOS) {
   const palabras = normalizar(q).split(/\s+/).filter(Boolean);
   if (!palabras.length) return [];
   const enNombre = p => { const n = (p._nom ??= normalizar(p.n)); return palabras.every(w => n.includes(w)); };
+  const q1 = normalizar(q).replace(/\s+/g, ' ');
+  const rango = p => (p._nom ??= normalizar(p.n)).startsWith(q1) ? 0 : enNombre(p) ? 1 : 2;
   return catalogo
     .filter(p => { const txt = (p._txt ??= normalizar(`${p.n} ${p.d ?? ''}`)); return palabras.every(w => txt.includes(w)); })
-    // primero los que tienen todas las palabras en el nombre; luego los que las tienen en nombre + presentación
-    .sort((a, b) => (enNombre(a) ? 0 : 1) - (enNombre(b) ? 0 : 1) || a.n.localeCompare(b.n))
+    // primero los que EMPIEZAN con lo escrito; luego los que tienen todas las palabras en el nombre; luego los que las tienen en nombre + presentación
+    .sort((a, b) => rango(a) - rango(b) || a.n.localeCompare(b.n))
     .slice(0, max);
 }
 
