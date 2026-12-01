@@ -274,3 +274,7 @@ El administrador tiene una pestaña **Administración** donde elige, para **Enca
 ## Pedidos: confirmación, cancelación y filtros
 
 Al enviar un pedido se muestra su número en «Mis pedidos». Mientras todas sus droguerías estén pendientes, lo puede **cancelar** quien lo pidió o quien resuelve pedidos (queda registrado). La lista tiene filtros por estado, usuario y texto (producto, nota o número), muestra 20 y carga más con «Mostrar más». Cada producto indica si su stock es «al pedir» o cuándo se vio, y avisa si el mismo código de barras está pedido en otra droguería.
+
+## Verificar si un login pide captcha
+
+`scripts\verificar-login.bat` (o `node scripts/verificar-login.js`) pregunta la URL del login, el usuario y la clave, abre una ventana y hace **un solo intento** de entrar, como lo haría una persona. Informa si la página tiene captcha y si se pudo entrar sola. No resuelve ni evade ningún captcha: si aparece, lo dice y espera (hasta 90 s) a que lo resuelvas vos en la ventana. Necesita Chrome o Edge instalado.
