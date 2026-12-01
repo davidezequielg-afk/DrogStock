@@ -85,25 +85,3 @@ test('HTTP: cancelar un pedido sin trabajar — lo puede su dueño o quien resue
     assert.equal(await post('/api/pedidos/3/cancelar', ana), 400);                  // ya lo están trabajando
   } finally { srv.close(); srv.closeAllConnections(); }
 });
-
-test('HTTP: «ver los productos en falta» deja a un usuario ver TODOS los faltantes (solo lectura) y se puede quitar', async () => {
-  const { crearFaltantes } = await import('../../src/aplicacion/faltantes.js');
-  const usuarios = crearUsuarios(memoria());
-  for (const [u, rol] of [['jefe', 'admin'], ['ana', 'usuario'], ['luis', 'usuario']]) await usuarios.crear({ usuario: u, clave: '1234', rol });
-  const faltantes = crearFaltantes(memoria());
-  const pedidos = crearPedidos(memoria());
-  const ped = pedidos.crear({ usuario: 'luis', items: [{ drogueria: 'Suizo', nombre: 'LOTRIAL', cantidad: 2, ean: '7795345011608', stock: 'Sin stock' }] }, ['Suizo']);
-  faltantes.registrar(ped);
-  const srv = http.createServer(crearManejador({ usuarios, pedidos, faltantes, permisos: crearPermisos(memoria()), sitios: () => [{ id: 'suizo', nombre: 'Suizo' }] }));
-  await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${srv.address().port}`;
-  const entrar = async u => (await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: u, clave: '1234' }) })).headers.get('set-cookie').split(';')[0];
-  const llamar = async (ruta, cookie, cuerpo) => { const r = await fetch(base + ruta, { method: cuerpo ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', cookie }, body: cuerpo && JSON.stringify(cuerpo) }); return { status: r.status, body: await r.json().catch(() => null) }; };
-  try {
-    const [jefe, ana] = [await entrar('jefe'), await entrar('ana')];
-    assert.equal((await llamar('/api/faltantes', ana)).body.length, 1);                       // ana no pidió eso, pero lo ve
-    assert.equal((await llamar('/api/faltantes/revisar', ana, {})).status, 403);              // y no puede gestionarlo
-    await llamar('/api/permisos', jefe, { rol: 'usuario', permisos: { verFaltantes: false } });
-    assert.equal((await llamar('/api/faltantes', ana)).body.length, 0);                       // sin el permiso solo ve lo que pidió ella
-  } finally { srv.close(); srv.closeAllConnections(); }
-});

@@ -43,14 +43,13 @@ async function pintarPedidos(mensaje, silencioso = false) {
   // Un refresco en vivo no debe borrar el aviso que se acaba de mostrar (p. ej. «Pedido #3 enviado»).
   if (mensaje) ultimoMensaje = mensaje; else if (silencioso) mensaje = ultimoMensaje; else ultimoMensaje = null;
   const P = yo.permisos || {}; // lo que el administrador habilitó para este rol
-  const veFaltas = Boolean(P.faltantes || P.verFaltantes);
-  if (!veFaltas && subPedidos === 'faltantes') subPedidos = 'pedidos';
+  if (!P.faltantes && subPedidos === 'faltantes') subPedidos = 'pedidos';
   if (!silencioso) $('vPedidos').innerHTML = '<div class="carga"><span class="spin"></span>Cargando…</div>';
   const [lista, faltas, seg] = await Promise.all([api('/api/pedidos'), api('/api/faltantes'), api('/api/seguimiento')]);
   const abiertas = faltas.filter(f => f.estado !== 'resuelto');
   let html = mensaje ? `<p class="msg ${mensaje.err ? 'err' : ''}">${esc(mensaje.texto)}</p>` : '';
   html += `<div class="sub-tabs"><button class="tab" data-sub="pedidos" aria-selected="${subPedidos === 'pedidos'}" type="button">Pedidos</button>
-    ${veFaltas || abiertas.length ? `<button class="tab" data-sub="faltantes" aria-selected="${subPedidos === 'faltantes'}" type="button">Productos en falta<span class="n">${abiertas.length}</span></button>` : ''}</div>`;
+    ${P.faltantes || abiertas.length ? `<button class="tab" data-sub="faltantes" aria-selected="${subPedidos === 'faltantes'}" type="button">Productos en falta<span class="n">${abiertas.length}</span></button>` : ''}</div>`;
   html += subPedidos === 'faltantes' ? htmlFaltantes(faltas, Boolean(P.faltantes), seg) : htmlListaPedidos(lista, P);
   $('vPedidos').innerHTML = html;
   pintarEstadoVivo();
