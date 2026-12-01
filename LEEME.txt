@@ -23,7 +23,7 @@ CONTENIDO DE LA CARPETA DE INSTALACION
                          (para iniciar sesion a mano en esas droguerias)
   instaladores\          Lugar para el instalador de Node.js (instalar sin internet)
   .env                   Configuracion (claves de las droguerias). NO compartir.
-  datos\                 Usuarios, permisos, productos y sesiones guardadas. NO compartir.
+  datos\                 Usuarios, lista de faltas, productos y sesiones guardadas. NO compartir.
   servidor.log           Mensajes del servidor
 
 LISTA DE PRODUCTOS (solo administrador)
@@ -54,8 +54,8 @@ USUARIOS Y PERMISOS
   - Ver el stock no pide usuario (salvo que se haya definido ACCESO_CLAVE en el .env).
     Los encargados y el administrador entran con "Ingresar".
   - El administrador entra, abre la pestana "Usuarios" y crea usuarios eligiendo su rol:
-    Usuario (solo mira el stock), Encargado (stock y lista de faltas) o Administrador (ademas maneja usuarios,
-    productos y permisos).
+    Usuario, Encargado (por ahora iguales: el stock y la lista de faltas los usa cualquiera, sin necesidad de
+    iniciar sesion) o Administrador (ademas maneja usuarios, productos y la pestana Administracion).
   - Las claves de los usuarios son de 4 numeros. El administrador puede cambiar nombres y claves,
     desactivar o eliminar usuarios.
   - Usuarios de la version anterior (clave de 6 numeros): entran con los PRIMEROS 4 numeros de su clave (sin los
@@ -64,7 +64,7 @@ USUARIOS Y PERMISOS
     ADMIN_CLAVE del .env; si no hay clave se genera una de 4 numeros y queda en servidor.log.
 
 RESPALDO Y VERIFICACION
-  - Una vez por dia (y al arrancar) el servidor copia usuarios, permisos, lista de faltas y productos a datos\respaldos\
+  - Una vez por dia (y al arrancar) el servidor copia usuarios, lista de faltas y productos a datos\respaldos\
     (se guardan los ultimos 7 dias). Si se rompe algo, se pueden copiar de ahi a datos\.
   - Buscando por nombre, el programa confirma cada producto por CODIGO DE BARRAS en Suizo y Del Sud (los codigos los informa
     Asoprofarma). Si Asoprofarma no tiene sesion, se junta por parecido de nombre.

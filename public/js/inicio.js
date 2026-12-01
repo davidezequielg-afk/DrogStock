@@ -17,15 +17,13 @@ api('/api/yo').then(u => {
   yo = u;
   pintarAvisoSesiones();
   setInterval(pintarAvisoSesiones, 60_000); // quien no inició sesión no recibe avisos en vivo: se actualiza solo cada minuto
-  const conSesion = Boolean(u.usuario);
+  const conSesion = Boolean(u.usuario);   // (la lista de faltas es para cualquiera: su pestaña siempre se ve)
   $('entrar').hidden = conSesion;
   $('saludo').hidden = $('salir').hidden = !conSesion;
   if (!conSesion) return;
   $('nombreUsuario').textContent = u.usuario;
   $('tabUsuarios').hidden = u.rol !== 'admin';
   $('tabAdmin').hidden = u.rol !== 'admin';
-  const P = u.permisos || {};
-  $('tabFaltas').hidden = !P.faltas; // la lista de faltas la ve quien el administrador habilite
   $('tabProductos').hidden = u.rol !== 'admin'; // la lista de productos y los catálogos son solo del administrador
   conectarEnVivo();
   // El servidor avisa al administrador si se reemplazaron archivos del programa y sigue corriendo con el código anterior.

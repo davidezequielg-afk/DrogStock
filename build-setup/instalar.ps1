@@ -150,7 +150,7 @@ $pClaves.Controls.Add((Nuevo-Label 'Podés dejar campos vacíos y completarlos d
 # ---- pagina: administrador ----
 $pAdmin = Nueva-Pagina
 $pAdmin.Controls.Add((Nuevo-Label 'Administrador del sistema' 36 22 600 36 $fTitulo $cHeader))
-$pAdmin.Controls.Add((Nuevo-Label 'Creá el usuario administrador. Con él vas a entrar a la página para administrar los usuarios, la lista de productos y los permisos.' 36 64 690 44 $fNormal $cTexto))
+$pAdmin.Controls.Add((Nuevo-Label 'Creá el usuario administrador. Con él vas a entrar a la página para administrar los usuarios y la lista de productos.' 36 64 690 44 $fNormal $cTexto))
 $pAdmin.Controls.Add((Nuevo-Label 'Usuario' 36 125 170 24 $fGrande $cTexto))
 $pAdmin.Controls.Add((Nuevo-Label 'Clave (4 números)' 36 167 170 24 $fGrande $cTexto))
 $pAdmin.Controls.Add((Nuevo-Label 'Repetir la clave' 36 209 170 24 $fGrande $cTexto))

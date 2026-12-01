@@ -3,8 +3,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { RAIZ } from '../../config/entorno.js';
-import { PERMISOS } from '../../dominio/permisos.js';
-import { crearPermisos } from '../../aplicacion/permisos.js';
 import { estadoSesiones, verificarSesion, necesitaLoginManual } from '../../aplicacion/sesiones.js';
 import { crearHistorialSesiones } from '../../aplicacion/historial-sesiones.js';
 import { sitioConfigurado } from '../../dominio/resultado.js';
@@ -48,7 +46,6 @@ export function crearManejador({
   cargarCatalogo = () => cargarCatalogoDeDrogueria({ sitios: sitios(), catalogo: catalogoExterno }),
   consultar = consultarTodos,
   verificarProductos = verificarFilas,
-  permisos = crearPermisos(coleccionJson('permisos')),
   eventos = crearEventos({ vigente: u => usuarios.obtener(u) }),
   vigilante = crearVigilanteDeCodigo(path.join(RAIZ, 'src')),
   catalogoDds = crearCatalogoDds(coleccionJson('catalogo-delsud'), { alCambiar: () => eventos.publicar({ tipo: 'productos' }) }),
@@ -186,6 +183,46 @@ export function crearManejador({
       }
     }
 
+    // --- Lista de faltas: la usa cualquiera que llegue a la pantalla, sin iniciar sesión (hoy es para una sola farmacia) ------------
+    // Cada archivo pertenece a una droguería (por su nombre: pedsec = Suizo, DDS.txt = Del Sud, pedido.txt = Asoprofarma, o la que se
+    // elija). Se consulta cada producto en TODAS las droguerías; si tiene stock en la del archivo no está en falta y no entra. Los que
+    // faltan en esa se guardan, con o sin stock en otra droguería. Un producto que ya está (de cualquier droguería) se omite. No crea pedidos.
+    if (url.startsWith('/api/faltas')) {
+      const quien = (n => n && usuarios.obtener(n))(sesiones.usuarioDe(tokenDe(req)))?.usuario ?? '';   // quién la cargó (si inició sesión)
+      const vista = () => ({ droguerias: sitios().map(s => ({ id: s.id, nombre: s.nombre })), items: listaFaltas.listar() });
+      if (req.method === 'GET' && url === '/api/faltas') return json(res, 200, vista());
+      if (req.method === 'POST' && url === '/api/faltas/importar') {
+        const { archivo, nombre, drogueria } = await leerBody(req, 3e6);
+        return intentar(res, async () => {
+          if (typeof archivo !== 'string' || !archivo) throw new Error('No llegó el contenido del archivo (está vacío o es demasiado grande). Elegí otro archivo.');
+          const id = drogueria || drogueriaDeArchivo(nombre);
+          const origen = sitios().find(s => s.id === id);
+          if (!origen) throw new Error(`No sé de qué droguería es el archivo «${String(nombre ?? '').slice(0, 60)}». Elegila en la lista (pedsec = Suizo, DDS.txt = Del Sud, pedido.txt = Asoprofarma).`);
+          const { items, errores, lineas } = leerArchivo(origen.id, Buffer.from(archivo, 'base64'));
+          const encontrados = await buscarEnTodasPorTandas(items, sitios(), consultar);
+          registrarSiEstan(encontrados.flatMap(p => [{ ean: p.ean, nombre: p.nombre }, ...p.droguerias.filter(d => d.encontrado).map(d => ({ ean: p.ean, nombre: p.nombre, drogueria: d.id, estado: d.estado, nombrePortal: d.nombrePortal }))]));
+          const r = listaFaltas.agregar(encontrados, { origen: { id: origen.id, nombre: origen.nombre }, por: quien, archivo: String(nombre ?? '').slice(0, 80) });
+          eventos.publicar({ tipo: 'productos' });
+          return json(res, 200, { drogueria: { id: origen.id, nombre: origen.nombre }, lineas, enArchivo: items.length, totalErrores: errores.length, errores: errores.slice(0, 10), ...r, ...vista() });
+        });
+      }
+      // Vuelve a consultar TODO lo que está en la lista: lo que ya tiene stock en su droguería de origen sale de la lista.
+      if (req.method === 'POST' && url === '/api/faltas/actualizar') {
+        return intentar(res, async () => {
+          const guardados = listaFaltas.listar();
+          const todas = sitios();
+          const encontrados = await buscarEnTodasPorTandas(guardados.map(g => ({ ean: g.ean, nombre: g.nombre, cantidad: g.cantidad })), todas, consultar);
+          const r = guardados.length ? listaFaltas.actualizar(encontrados) : { resueltos: 0, conStockEnOtra: 0 };
+          return json(res, 200, { ...r, ...vista() });
+        });
+      }
+      if (req.method === 'POST' && url === '/api/faltas/quitar') {
+        const { ean } = await leerBody(req);
+        return intentar(res, () => { listaFaltas.quitar(String(ean ?? '')); return json(res, 200, vista()); });
+      }
+      if (req.method === 'POST' && url === '/api/faltas/vaciar') { listaFaltas.vaciar(); return json(res, 200, vista()); }
+    }
+
     // Qué droguerías de login manual tienen la sesión iniciada. Es público: sin esto, una droguería sin sesión simplemente no aparece.
     if (req.method === 'GET' && url === '/api/sesiones') return json(res, 200, estadoSesiones(sitios()));
 
@@ -193,7 +230,7 @@ export function crearManejador({
       const n = sesiones.usuarioDe(tokenDe(req));
       const u = n && usuarios.obtener(n);
       // Al administrador se le avisa si el programa se actualizó pero el servidor sigue con el código anterior.
-      return json(res, 200, u ? { ...u, permisos: permisos.de(u.rol), ...(u.rol === 'admin' && vigilante.hayCambios() && { reiniciar: true }) } : { usuario: null });
+      return json(res, 200, u ? { ...u, ...(u.rol === 'admin' && vigilante.hayCambios() && { reiniciar: true }) } : { usuario: null });
     }
 
     // --- Desde acá hace falta haber iniciado sesión ----------------------------------------------------
@@ -207,9 +244,7 @@ export function crearManejador({
     }
     const prohibido = msg => { json(res, 403, { error: msg }); return false; };
     const soloAdmin = () => prohibido('Solo para administradores.');
-    const sinPermiso = () => prohibido('Tu rol no tiene permiso para esto. Lo define el administrador.');
     const esAdmin = yo.rol === 'admin';
-    const puede = permisos.de(yo.rol);
 
     if (req.method === 'POST' && url === '/api/logout') {
       sesiones.cerrar(token);
@@ -284,46 +319,6 @@ export function crearManejador({
       return intentar(res, () => { productos.quitar(quitarProducto[1]); eventos.publicar({ tipo: 'productos' }); return json(res, 200, {}); });
     }
 
-    // --- Lista de faltas (quien tenga el permiso) -----------------------------------------------------------------
-    // Cada archivo pertenece a una droguería (por su nombre: pedsec = Suizo, DDS.txt = Del Sud, pedido.txt = Asoprofarma, o la que se
-    // elija). Se consulta cada producto en TODAS las droguerías; si tiene stock en la del archivo no está en falta y no entra. Los que
-    // faltan en esa se guardan, con o sin stock en otra droguería. Un producto que ya está (de cualquier droguería) se omite. No crea pedidos.
-    if (url.startsWith('/api/faltas')) {
-      if (!puede.faltas) return sinPermiso();
-      const vista = () => ({ droguerias: sitios().map(s => ({ id: s.id, nombre: s.nombre })), items: listaFaltas.listar() });
-      if (req.method === 'GET' && url === '/api/faltas') return json(res, 200, vista());
-      if (req.method === 'POST' && url === '/api/faltas/importar') {
-        const { archivo, nombre, drogueria } = await leerBody(req, 3e6);
-        return intentar(res, async () => {
-          if (typeof archivo !== 'string' || !archivo) throw new Error('No llegó el contenido del archivo (está vacío o es demasiado grande). Elegí otro archivo.');
-          const id = drogueria || drogueriaDeArchivo(nombre);
-          const origen = sitios().find(s => s.id === id);
-          if (!origen) throw new Error(`No sé de qué droguería es el archivo «${String(nombre ?? '').slice(0, 60)}». Elegila en la lista (pedsec = Suizo, DDS.txt = Del Sud, pedido.txt = Asoprofarma).`);
-          const { items, errores, lineas } = leerArchivo(origen.id, Buffer.from(archivo, 'base64'));
-          const encontrados = await buscarEnTodasPorTandas(items, sitios(), consultar);
-          registrarSiEstan(encontrados.flatMap(p => [{ ean: p.ean, nombre: p.nombre }, ...p.droguerias.filter(d => d.encontrado).map(d => ({ ean: p.ean, nombre: p.nombre, drogueria: d.id, estado: d.estado, nombrePortal: d.nombrePortal }))]));
-          const r = listaFaltas.agregar(encontrados, { origen: { id: origen.id, nombre: origen.nombre }, por: yo.usuario, archivo: String(nombre ?? '').slice(0, 80) });
-          eventos.publicar({ tipo: 'productos' });
-          return json(res, 200, { drogueria: { id: origen.id, nombre: origen.nombre }, lineas, enArchivo: items.length, totalErrores: errores.length, errores: errores.slice(0, 10), ...r, ...vista() });
-        });
-      }
-      // Vuelve a consultar TODO lo que está en la lista: lo que ya tiene stock en su droguería de origen sale de la lista.
-      if (req.method === 'POST' && url === '/api/faltas/actualizar') {
-        return intentar(res, async () => {
-          const guardados = listaFaltas.listar();
-          const todas = sitios();
-          const encontrados = await buscarEnTodasPorTandas(guardados.map(g => ({ ean: g.ean, nombre: g.nombre, cantidad: g.cantidad })), todas, consultar);
-          const r = guardados.length ? listaFaltas.actualizar(encontrados) : { resueltos: 0, conStockEnOtra: 0 };
-          return json(res, 200, { ...r, ...vista() });
-        });
-      }
-      if (req.method === 'POST' && url === '/api/faltas/quitar') {
-        const { ean } = await leerBody(req);
-        return intentar(res, () => { listaFaltas.quitar(String(ean ?? '')); return json(res, 200, vista()); });
-      }
-      if (req.method === 'POST' && url === '/api/faltas/vaciar') { listaFaltas.vaciar(); return json(res, 200, vista()); }
-    }
-
     // En vivo: la pantalla abre esta conexión y el servidor le avisa cuando cambia algo (ver eventos.js).
     if (req.method === 'GET' && url === '/api/eventos') return eventos.suscribir(res, yo.usuario);
 
@@ -357,16 +352,6 @@ export function crearManejador({
         }
         return json(res, 200, await verificar(sitio));
       });
-    }
-
-    // --- Permisos por rol (solo admin) ---
-    if (url === '/api/permisos') {
-      if (!esAdmin) return soloAdmin();
-      if (req.method === 'GET') return json(res, 200, { permisos: PERMISOS, roles: permisos.todos() });
-      if (req.method === 'POST') {
-        const { rol, permisos: cambios } = await leerBody(req);
-        return intentar(res, () => { const r = permisos.guardar(rol, cambios); console.log(`[permisos] ${yo.usuario} cambió los permisos de ${rol}`); return json(res, 200, r); });
-      }
     }
 
     // --- Usuarios (solo admin) ---------------------------------------------------------------------------

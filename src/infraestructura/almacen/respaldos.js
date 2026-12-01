@@ -1,9 +1,9 @@
-// CAPA INFRAESTRUCTURA: copia de seguridad diaria de los datos importantes (usuarios, permisos, lista de faltas y productos).
+// CAPA INFRAESTRUCTURA: copia de seguridad diaria de los datos importantes (usuarios, lista de faltas y productos).
 // Se guarda en datos/respaldos/AAAA-MM-DD/ y se conservan los últimos días. NO se copian las sesiones de las droguerías (tokens).
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const ARCHIVOS_A_RESPALDAR = ['usuarios', 'permisos', 'lista-faltas', 'productos', 'historial-sesiones'];
+export const ARCHIVOS_A_RESPALDAR = ['usuarios', 'lista-faltas', 'productos', 'historial-sesiones'];
 
 const dia = (fecha) => fecha.toISOString().slice(0, 10);
 

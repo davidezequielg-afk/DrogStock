@@ -1,7 +1,7 @@
 // CAPA DOMINIO: reglas puras de usuarios (nombre, clave y roles). No depende de nada externo.
 //
-// Roles: admin (todo, incluye crear usuarios y la lista de productos) · encargado y usuario: ven lo que el administrador
-// habilite para cada rol en la pestaña Administración (ver permisos.js).
+// Roles: admin (todo, incluye crear usuarios, la lista de productos y la Administración) · encargado y usuario (por ahora iguales:
+// la lista de faltas la usa cualquiera, con o sin usuario, y lo demás es solo del administrador).
 export const ROLES = ['admin', 'encargado', 'usuario'];
 
 const NOMBRE_USUARIO = /^[a-z0-9._-]{3,30}$/;

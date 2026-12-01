@@ -109,7 +109,7 @@ test('lista de faltas guardada: si tiene stock en la droguería DEL ARCHIVO no e
   assert.deepEqual(lista.listar(), []);
 });
 
-test('HTTP: lista de faltas — el archivo es de una droguería (por su nombre o la elegida); importar, no repetir, volver a consultar, quitar y vaciar; solo con permiso', async () => {
+test('HTTP: lista de faltas — el archivo es de una droguería (por su nombre o la elegida); importar, no repetir, volver a consultar, quitar y vaciar; sin pedir usuario', async () => {
   const usuarios = crearUsuarios(memoria());
   await usuarios.crear({ usuario: 'enc', clave: '3333', rol: 'encargado' });
   await usuarios.crear({ usuario: 'ana', clave: '1111' });
@@ -126,9 +126,9 @@ test('HTTP: lista de faltas — el archivo es de una droguería (por su nombre o
     const [enc, ana] = [await login('enc', '3333'), await login('ana', '1111')];
     // formato de Suizo: código + nombre (30) + cantidad (3)
     const suizo = Buffer.from('7796285286644' + 'ADERMICINA crx30 g'.padEnd(30) + '001\r\n7793640002093' + 'ACTRON PED 4% susp'.padEnd(30) + '006\r\n7790000000001' + 'NO LO TIENE NADIE'.padEnd(30) + '002\r\nBASURA\r\n').toString('base64');
-    assert.equal((await pedir('/api/faltas', { cookie: ana })).status, 403);                     // sin el permiso
-    assert.equal((await pedir('/api/faltas/importar', { cookie: ana, cuerpo: { archivo: suizo, nombre: 'pedsec' } })).status, 403);
-    assert.equal((await pedir('/api/faltas')).status, 401);
+    assert.equal((await pedir('/api/faltas', { cookie: ana })).status, 200);                     // cualquier usuario la ve
+    assert.equal((await pedir('/api/faltas')).status, 200);                                      // y también quien no inició sesión
+    assert.equal((await pedir('/api/faltas/importar', { cuerpo: { nombre: 'pedsec' } })).status, 400);   // sin usuario llega hasta validar el archivo (no es 401)
     assert.equal((await pedir('/api/faltas/importar', { cookie: enc, cuerpo: { nombre: 'pedsec' } })).status, 400);
     const raro = await pedir('/api/faltas/importar', { cookie: enc, cuerpo: { archivo: suizo, nombre: 'lista.txt' } });
     assert.equal(raro.status, 400); assert.match(raro.body.error, /No sé de qué droguería/);   // el nombre no lo dice: hay que elegirla
@@ -180,4 +180,26 @@ test('lista de faltas: si una droguería no se pudo consultar, el producto queda
   // ya con la droguería disponible, se confirma
   lista.actualizar(await buscarEnTodas([ITEMS[2]], SITIOS, consultar));
   assert.deepEqual(lista.listar().map(i => [i.hayStock, i.sinConfirmar]), [[false, false]]);
+});
+
+test('HTTP: la lista de faltas es para cualquiera, sin iniciar sesión: importar, quitar y vaciar funcionan sin usuario (hoy es una sola farmacia)', async () => {
+  const srv = http.createServer(crearManejador({ usuarios: crearUsuarios(memoria()), listaFaltas: crearListaFaltas(memoria()), sesiones: crearSesiones(), limite: crearLimite(), sitios: () => SITIOS, consultar }));
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const pedir = async (ruta, cuerpo) => { const r = await fetch(base + ruta, { method: cuerpo ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: cuerpo && JSON.stringify(cuerpo) }); return { status: r.status, body: await r.json().catch(() => null) }; };
+  try {
+    const suizo = Buffer.from('7790000000001' + 'NO LO TIENE NADIE'.padEnd(30) + '001\r\n').toString('base64');
+    const importado = await pedir('/api/faltas/importar', { archivo: suizo, nombre: 'pedsec' });
+    assert.equal(importado.status, 200);
+    assert.equal(importado.body.enArchivo, 1);
+    assert.equal(importado.body.items.length, 1);                                                    // quedó en la lista (no hay stock en ninguna)
+    assert.equal((await pedir('/api/faltas')).status, 200);
+    assert.equal((await pedir('/api/faltas/actualizar', {})).status, 200);
+    const quitado = await pedir('/api/faltas/quitar', { ean: '7790000000001' });
+    assert.equal(quitado.status, 200); assert.deepEqual(quitado.body.items, []);
+    assert.equal((await pedir('/api/faltas/vaciar', {})).status, 200);
+    // lo demás sigue pidiendo usuario
+    assert.equal((await pedir('/api/productos')).status, 401);
+    assert.equal((await pedir('/api/permisos')).status, 401);
+  } finally { srv.close(); }
 });

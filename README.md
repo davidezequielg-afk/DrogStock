@@ -45,7 +45,6 @@ src/
 ├── dominio/           Reglas puras y formas de datos. No depende de nada externo.
 │   ├── resultado.js       (filas de resultado, clasificación del stock, esCodigo)
 │   ├── usuario.js         (roles y validación de usuarios y claves)
-│   ├── permisos.js        (qué puede ver cada rol)
 │   ├── codigo-barras.js   (normalizar un código de barras)
 │   └── importacion.js     (lectura del archivo de faltas, con sus codificaciones)
 ├── aplicacion/        Casos de uso: orquesta, no sabe de HTTP ni de HTML.
@@ -53,12 +52,11 @@ src/
 │   ├── consultar-stock.js (consulta N productos en M droguerías)
 │   ├── sesiones.js        (caché y renovación de sesiones)
 │   ├── usuarios.js        (usuarios y claves con scrypt)
-│   ├── permisos.js        (permisos por rol)
 │   ├── historial-sesiones.js (cuánto dura cada sesión de Asoprofarma)
 │   ├── productos.js, catalogo-dds.js, catalogo-externo.js (lista de productos y catálogos)
 │   └── faltas.js          (una lista de productos buscada en todas las droguerías)
 ├── infraestructura/   Todo lo que toca el exterior.
-│   ├── almacen/           Archivos JSON en datos/ (usuarios, permisos, sesiones)
+│   ├── almacen/           Archivos JSON en datos/ (usuarios, lista de faltas, sesiones)
 │   ├── http/              Cliente HTTP con cookies
 │   ├── oidc/              Renovación de sesión (Del Sud, Asoprofarma)
 │   ├── navegador/         Ventana de Chrome/Edge solo para iniciar sesión con captcha
@@ -77,7 +75,7 @@ scripts/               Scripts de Windows que se instalan junto al programa (ini
 build-setup/           Cómo se arma el instalador setup.exe (build-setup.ps1, instalar.ps1, generar-setup.bat)
 instaladores/          Lugar para el instalador de Node.js (para instalar sin internet)
 test/                  Pruebas automáticas (node:test), por tema: dominio/, portales/, pedidos/ (lista de faltas, productos, catálogos, sesiones) y web/
-datos/                 Se crea solo al usar la app: usuarios, permisos, productos y sesiones (no se sube a git)
+datos/                 Se crea solo al usar la app: usuarios, lista de faltas, productos y sesiones (no se sube a git)
 ```
 
 Flujo de una búsqueda:
@@ -133,14 +131,14 @@ Copiá `.env.example` como `.env`. **Nunca lo subas al repositorio** (ya está e
 | `AUTOLOGIN_MANUAL` | Con `true`, si no hay sesión en Del Sud / Asoprofarma se hace un solo intento de entrar con `<ID>_USER` / `<ID>_PASS`. |
 | `PORT` / `HOST` | Puerto (3000) y dirección de escucha. `HOST=127.0.0.1` limita a la propia PC. |
 
-## Usuarios, permisos y lista de faltas
+## Usuarios y lista de faltas
 
-**Ver el stock no requiere usuario.** El programa no tiene pedidos: solo consulta el stock, muestra la lista de faltas y administra usuarios.
+**Ver el stock y usar la lista de faltas no requiere usuario**: cualquiera que abra la página (hoy el programa es para una sola farmacia) puede buscar stock, importar el archivo de faltas, quitar productos y vaciar la lista. El programa no tiene pedidos: solo consulta el stock, muestra la lista de faltas y administra usuarios. Los usuarios sirven para la parte de administración.
 
 - **Usuarios** (solo administrador): pestaña **Usuarios** para crear usuarios eligiendo su rol, cambiarles el nombre o la clave, desactivarlos o eliminarlos. Las claves son de **4 números** y se guardan con scrypt. **Usuarios de la versión anterior** (claves de 6 números) entran con su clave de siempre o con las primeras 4 cifras, y pasan solos a 4.
-- **Roles**: **Administrador** (todo: usuarios, Administración, la pestaña Productos y los botones de servidor), **Encargado** y **Usuario** (consultan el stock; usan la lista de faltas solo si el administrador lo habilita).
-- **Administración** (solo administrador): el permiso **Lista de faltas** se activa o se quita por rol. La **lista de productos y los catálogos** son siempre solo del administrador (aparece como «Solo admin»). Se guarda en `datos/permisos.json`.
-- **Lista de faltas**: pestaña para quien tiene el permiso. **Cada archivo pertenece a una droguería**, que se reconoce por su nombre: **`pedsec`** (o `faltas…`) = Suizo, **`DDS.txt`** = Del Sud, **`pedido.txt`** = Asoprofarma; si el nombre no lo dice, se elige en «El archivo es de:». Se lee con el formato de esa droguería y **cada producto se consulta solo, por código de barras, en todas las droguerías**. Si el producto **tiene stock en la droguería del archivo, no está en falta y no aparece**. Los que faltan ahí quedan guardados (`datos/lista-faltas.json`, con la etiqueta «Falta en …») en **dos secciones**: **«Hay stock en otra droguería»** (se ve en cuál, en verde o amarillo; se saca con **Quitar** cuando ya se resolvió) y **«No hay en ninguna droguería»**. La lista se va completando: un producto que ya está **se omite aunque venga de otra droguería** (nunca aparece dos veces). Botones: **Volver a consultar el stock** (lo que ahora tiene stock en su droguería sale de la lista y el resto pasa de una sección a la otra si cambia), **Quitar** y **Vaciar la lista**. Es solo para **mirar**: no crea pedidos ni hay casillas.
+- **Roles**: **Administrador** (todo: usuarios, Administración, la pestaña Productos y los botones de servidor), **Encargado** y **Usuario** (por ahora iguales: la lista de faltas y el stock los usa cualquiera, con o sin usuario).
+- **Administración** (solo administrador): muestra quién puede usar cada parte (Stock y Lista de faltas: todos; Productos, Usuarios y Administración: solo admin) y el estado de las sesiones de las droguerías. Ya no hay permisos por rol: el historial de git tiene ese código por si más adelante hace falta separar farmacias.
+- **Lista de faltas**: pestaña visible para todos. **Cada archivo pertenece a una droguería**, que se reconoce por su nombre: **`pedsec`** (o `faltas…`) = Suizo, **`DDS.txt`** = Del Sud, **`pedido.txt`** = Asoprofarma; si el nombre no lo dice, se elige en «El archivo es de:». Se lee con el formato de esa droguería y **cada producto se consulta solo, por código de barras, en todas las droguerías**. Si el producto **tiene stock en la droguería del archivo, no está en falta y no aparece**. Los que faltan ahí quedan guardados (`datos/lista-faltas.json`, con la etiqueta «Falta en …») en **dos secciones**: **«Hay stock en otra droguería»** (se ve en cuál, en verde o amarillo; se saca con **Quitar** cuando ya se resolvió) y **«No hay en ninguna droguería»**. La lista se va completando: un producto que ya está **se omite aunque venga de otra droguería** (nunca aparece dos veces). Botones: **Volver a consultar el stock** (lo que ahora tiene stock en su droguería sale de la lista y el resto pasa de una sección a la otra si cambia), **Quitar** y **Vaciar la lista**. Es solo para **mirar**: no crea pedidos ni hay casillas.
 
 El **instalador** (`setup.exe`) tiene una página *Administrador del sistema* donde se crea el primer administrador; en disco queda solo el hash de su clave (`src/crear-admin.js`). Si se reinstala sobre una carpeta que ya tiene usuarios, se conservan.
 
@@ -161,7 +159,7 @@ Pestaña **Productos**: una lista con el **código de barras**, el nombre y el *
 - **Rapidez y páginas:** los resultados se muestran apenas responden las droguerías, **de a 10 productos por página** y con el contador de páginas abajo (en Stock y en Lista de faltas). La verificación por código de barras va después, en segundo plano y **de a una página por vez**: primero los productos de la página que se está mirando y, mientras tanto, la siguiente, y la siguiente (si saltás a otra página, sigue por ahí). Mientras confirma aparece «confirmando por código de barras…» arriba. Los productos se ordenan siempre igual (primero los que empiezan con lo escrito y después por orden alfabético), así las páginas no se mueven al confirmar. La confirmación puede juntar dos líneas que eran el mismo producto: en ese caso el total baja un poco.
 - **Más resultados:** cada droguería muestra hasta 30 por búsqueda; si llegó al tope, avisa «Muestra solo los primeros 30: escribí más letras». Buscando por las primeras letras, Suizo trae primero lo que empieza con lo escrito.
 - **Lista de faltas:** un archivo puede tener hasta 1500 productos (se consultan por tandas). Si una droguería no se pudo consultar (por ejemplo Asoprofarma sin sesión), el producto queda en **«No se pudo confirmar»** y no en «No hay en ninguna droguería»; se indica cuándo se consultó el stock por última vez (en rojo si pasó más de un día).
-- **Respaldo diario:** el servidor copia usuarios, permisos, lista de faltas, productos e historial de sesiones a `datos/respaldos/AAAA-MM-DD/` (al arrancar y cada 6 horas; se conservan los últimos 7 días). No se copian las sesiones de las droguerías.
+- **Respaldo diario:** el servidor copia usuarios, lista de faltas, productos e historial de sesiones a `datos/respaldos/AAAA-MM-DD/` (al arrancar y cada 6 horas; se conservan los últimos 7 días). No se copian las sesiones de las droguerías.
 
 ## Uso
 

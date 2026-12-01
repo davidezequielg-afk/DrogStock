@@ -13,7 +13,6 @@ import { consultarTodos } from '../../aplicacion/consultar-stock.js';
 import { crearEventos } from './eventos.js';
 import { faltantesDeConfiguracion } from '../../dominio/resultado.js';
 import { crearManejador } from './rutas.js';
-import { crearPermisos } from '../../aplicacion/permisos.js';
 import { iniciarRespaldos } from '../../infraestructura/almacen/respaldos.js';
 import path from 'node:path';
 import { RAIZ } from '../../config/entorno.js';
@@ -35,8 +34,7 @@ export async function iniciarServidor() {
 
   const usuarios = crearUsuarios(coleccionJson('usuarios'));
   await crearAdministradorInicial(usuarios);
-  iniciarRespaldos({ dirDatos: path.join(RAIZ, 'datos') });   // copia diaria de usuarios, permisos, lista de faltas y productos
-  const permisos = crearPermisos(coleccionJson('permisos'));
+  iniciarRespaldos({ dirDatos: path.join(RAIZ, 'datos') });   // copia diaria de usuarios, lista de faltas y productos
   const eventos = crearEventos({ vigente: u => usuarios.obtener(u) });
   // Apagar y reiniciar desde la pantalla (solo admin). Al reiniciar se libera el puerto y se lanza un proceso nuevo con el mismo comando.
   let servidor;
@@ -52,7 +50,7 @@ export async function iniciarServidor() {
   };
   const historialSesiones = crearHistorialSesiones(coleccionJson('historial-sesiones'));
   configurarSesiones({ historial: historialSesiones, alCambiar: () => eventos.publicar({ tipo: 'sesiones' }) });
-  servidor = http.createServer(crearManejador({ usuarios, eventos, historialSesiones, consultar: consultarTodos, sistema, permisos }));
+  servidor = http.createServer(crearManejador({ usuarios, eventos, historialSesiones, consultar: consultarTodos, sistema }));
   servidor
     .on('error', e => {
       if (e.code === 'EADDRINUSE') { // ya hay un servidor en ese puerto: este proceso no hace falta
