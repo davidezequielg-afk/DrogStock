@@ -68,3 +68,29 @@ test('HTTP sesiones: el estado es público; iniciar, verificar y el historial so
     assert.equal((await llamar('/api/sesiones/historial', jefe)).status, 200);
   } finally { srv.close(); srv.closeAllConnections(); }
 });
+
+// --- Abrir el inicio de sesión en la sesión del usuario (el servidor instalado corre como servicio, sin pantalla) ---
+test('sesión interactiva: solo en Windows y cuando el servidor es un servicio; el script crea la tarea para el grupo Usuarios y la ejecuta', async () => {
+  const { abrirEnSesionDelUsuario, scriptTarea, sesionInteractiva, nombreDeTarea } = await import('../../src/infraestructura/navegador/sesion-interactiva.js');
+  const sitio = { id: 'asoprofarma', nombre: 'Asoprofarma' };
+  const llamadas = [];
+  const ejecutar = async (cmd, args) => { llamadas.push([cmd, args]); return 0; };
+  assert.equal(await abrirEnSesionDelUsuario(sitio, { plataforma: 'linux', env: {}, ejecutar }), null);                       // no es Windows
+  assert.equal(await abrirEnSesionDelUsuario(sitio, { plataforma: 'win32', env: { SESSIONNAME: 'Console' }, ejecutar }), null); // ya hay pantalla: se abre directo
+  assert.equal(sesionInteractiva({ SESSIONNAME: 'RDP-Tcp#3' }), true); assert.equal(sesionInteractiva({ SESSIONNAME: 'Services' }), false); assert.equal(sesionInteractiva({}), false);
+  assert.equal(llamadas.length, 0);
+  // como servicio (sin SESSIONNAME): crea la tarea, la ejecuta y espera la ventana
+  const r = await abrirEnSesionDelUsuario(sitio, { plataforma: 'win32', env: {}, ejecutar, esperar: async () => true });
+  assert.deepEqual({ ...r }, { yaAbierta: false, via: 'tarea', abierta: true });
+  assert.equal(llamadas[0][0], 'powershell.exe');
+  const ps = Buffer.from(llamadas[0][1].at(-1), 'base64').toString('utf16le');
+  assert.match(ps, /Register-ScheduledTask -TaskName 'Stock Droguerias - Login asoprofarma'/);
+  assert.match(ps, /-GroupId 'BUILTIN\\Users'/);
+  assert.match(ps, /abrir-asoprofarma\.bat/);
+  assert.match(ps, /Start-ScheduledTask/);
+  // si PowerShell falla, se devuelve null y el llamador abre la ventana directo
+  assert.equal(await abrirEnSesionDelUsuario(sitio, { plataforma: 'win32', env: {}, ejecutar: async () => 1 }), null);
+  // el nombre con comilla simple no rompe el script
+  assert.match(scriptTarea({ nombre: "a'b", bat: "C:\\x y\\o'brien.bat" }), /'a''b'.*|o''brien/s);
+  assert.equal(nombreDeTarea(sitio), 'Stock Droguerias - Login asoprofarma');
+});

@@ -30,13 +30,23 @@ export function buscarNavegador(preferido = 'chrome') {
   throw new Error('No se encontró Chrome ni Edge instalados.');
 }
 
-const puertoAbierto = puerto => new Promise(res => {
+export const puertoAbierto = puerto => new Promise(res => {
   const s = net.connect(puerto, '127.0.0.1');
   s.once('connect', () => { s.destroy(); res(true); });
   s.once('error', () => res(false));
 });
 
 // Abre (o reutiliza) la ventana de esa droguería. Un perfil propio conserva la sesión entre usos.
+// ¿Está abierta la ventana de esa droguería?
+export const ventanaAbierta = sitio => PUERTOS[sitio.id] ? puertoAbierto(PUERTOS[sitio.id]) : Promise.resolve(false);
+
+// Espera (hasta `ms`) a que la ventana de esa droguería esté abierta. Devuelve true/false.
+export async function esperarVentana(sitio, ms = 20_000) {
+  const hasta = Date.now() + ms;
+  while (Date.now() < hasta) { if (await ventanaAbierta(sitio)) return true; await new Promise(r => setTimeout(r, 500)); }
+  return false;
+}
+
 export async function abrirVentanaManual(sitio, preferido) {
   const puerto = PUERTOS[sitio.id];
   if (!puerto) throw new Error(`Sin puerto asignado para ${sitio.id}`);

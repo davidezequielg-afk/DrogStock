@@ -1,5 +1,6 @@
 // CAPA INTERFACES (web): rutas HTTP. Solo traduce solicitudes web a llamadas de la capa de aplicación.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { RAIZ } from '../../config/entorno.js';
 import { PERMISOS } from '../../dominio/permisos.js';
@@ -57,7 +58,13 @@ export function crearManejador({
   accesoOk = autorizado,
   historialSesiones = crearHistorialSesiones(coleccionJson('historial-sesiones')),
   // Cómo se inicia sesión en una droguería de login manual: abre la ventana en la PC servidor (se puede reemplazar en pruebas).
-  abrirLogin = async sitio => { const { abrirVentanaManual } = await import('../../infraestructura/navegador/sesion-manual.js'); return abrirVentanaManual(sitio); },
+  abrirLogin = async sitio => {
+    const manual = await import('../../infraestructura/navegador/sesion-manual.js');
+    if (await manual.ventanaAbierta(sitio)) return { yaAbierta: true, abierta: true };
+    // Servicio de Windows (sin pantalla): se abre en la sesión de la persona que está frente a la PC; si no se puede, directo.
+    const interactiva = await import('../../infraestructura/navegador/sesion-interactiva.js');
+    return (await interactiva.abrirEnSesionDelUsuario(sitio)) ?? { ...(await manual.abrirVentanaManual(sitio)), abierta: await manual.esperarVentana(sitio, 8000) };
+  },
   verificar = verificarSesion,
   sistema = null, // { apagar(), reiniciar() }: lo arma servidor.js (quien conoce el proceso real)
 } = {}) {
@@ -323,7 +330,7 @@ export function crearManejador({
           if (!sitio.url) throw new Error(`Falta ${sitio.id.toUpperCase()}_URL en el archivo .env.`);
           const r = await abrirLogin(sitio);
           console.log(`[sesiones] ${yo.usuario} abrió el inicio de sesión de ${sitio.nombre}`);
-          return json(res, 200, { yaAbierta: Boolean(r?.yaAbierta) });
+          return json(res, 200, { yaAbierta: Boolean(r?.yaAbierta), abierta: r?.abierta !== false, servidor: os.hostname() });
         }
         return json(res, 200, await verificar(sitio));
       });

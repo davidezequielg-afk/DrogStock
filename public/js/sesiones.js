@@ -16,12 +16,15 @@ async function pintarAvisoSesiones() {
       <b>${esc(s.nombre)}</b>: no hay sesión iniciada, así que sus productos no aparecen en las búsquedas.
       ${admin
         ? (esperandoLogin[s.id]
-          ? `Se abrió una ventana en la <b>PC servidor</b>: iniciá sesión ahí (con el código que llega por mail) y después tocá <button class="btn mini" type="button" data-ses-verificar="${esc(s.id)}">Ya inicié sesión</button>`
+          ? (esperandoLogin[s.id].abierta === false
+            ? `No pude confirmar que la ventana se abriera en la <b>PC servidor</b> (${esc(esperandoLogin[s.id].servidor || '')}). Revisá esa PC, o abrí <b>scripts\\abrir-${esc(s.id)}.bat</b> ahí. <button class="btn sec mini" type="button" data-ses-iniciar="${esc(s.id)}">Volver a abrir</button> · cuando entres, tocá <button class="btn mini" type="button" data-ses-verificar="${esc(s.id)}">Ya inicié sesión</button>`
+            : `${esperandoLogin[s.id].yaAbierta ? 'La ventana ya estaba abierta' : 'Se abrió la ventana de inicio de sesión'} en la <b>PC servidor</b> (${esc(esperandoLogin[s.id].servidor || '')}): ahí escribí tu usuario, el captcha y el código que llega por mail. Si no estás frente a esa PC, entrá por Escritorio Remoto. Después tocá <button class="btn mini" type="button" data-ses-verificar="${esc(s.id)}">Ya inicié sesión</button>`)
           : `<button class="btn mini" type="button" data-ses-iniciar="${esc(s.id)}">Iniciar sesión en ${esc(s.nombre)}</button>`)
         : 'Avisale al administrador para que la inicie.'}</div>`).join('');
   el.querySelectorAll('[data-ses-iniciar]').forEach(b => b.onclick = async () => {
     b.disabled = true;
-    try { await api(`/api/sesiones/${b.dataset.sesIniciar}/iniciar`, {}); esperandoLogin[b.dataset.sesIniciar] = true; pintarAvisoSesiones(); }
+    b.textContent = 'Abriendo…';
+    try { esperandoLogin[b.dataset.sesIniciar] = await api(`/api/sesiones/${b.dataset.sesIniciar}/iniciar`, {}); pintarAvisoSesiones(); }
     catch (e) { aviso(e.message, 'alerta'); b.disabled = false; }
   });
   el.querySelectorAll('[data-ses-verificar]').forEach(b => b.onclick = async () => {
