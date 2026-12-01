@@ -34,6 +34,16 @@ const COLUMNAS = {
   suizo:       l => ({ ean: l.slice(0, 13), cant: l.slice(43, 46), nombre: l.slice(13, 43) }),
 };
 
+// A qué droguería pertenece un archivo, por su nombre: «pedsec» (y «faltas…») es de Suizo, «DDS.txt» de Del Sud y «pedido.txt» de
+// Asoprofarma. Devuelve el id de la droguería o null si el nombre no lo dice.
+export function drogueriaDeArchivo(nombre) {
+  const base = String(nombre ?? '').toLowerCase().replace(/\.[^.]*$/, '').trim();
+  if (/pedsec|suizo|^falta/.test(base)) return 'suizo';
+  if (/^dds|delsud|del sud/.test(base)) return 'delsud';
+  if (/^pedido|asopro/.test(base)) return 'asoprofarma';
+  return null;
+}
+
 export function leerArchivo(formato, bytes) {
   const leer = COLUMNAS[formato];
   if (!leer) throw new Error('Esa droguería no tiene formato de archivo de pedido.');

@@ -17,7 +17,7 @@ import { crearCatalogoExterno, cargarCatalogoDeDrogueria } from '../../aplicacio
 import { crearCatalogoDds } from '../../aplicacion/catalogo-dds.js';
 import { crearEventos } from './eventos.js';
 import { crearVigilanteDeCodigo } from './actualizacion.js';
-import { leerArchivo } from '../../dominio/importacion.js';
+import { leerArchivo, drogueriaDeArchivo } from '../../dominio/importacion.js';
 import { buscarEnTodas } from '../../aplicacion/faltas.js';
 import { coleccionJson } from '../../infraestructura/almacen/coleccion.js';
 import { autorizado, crearSesiones, crearLimite, tokenDe, cookieSesion, cookieBorrada, mismoOrigen } from './auth.js';
@@ -255,38 +255,43 @@ export function crearManejador({
     }
 
     // --- Lista de faltas (quien tenga el permiso) -----------------------------------------------------------------
-    // Se importa un archivo (formato Suizo), se consulta cada producto en TODAS las droguerías y quedan guardados todos, en dos grupos:
-    // con stock en alguna droguería / sin stock en ninguna. Un producto que ya está se omite. No crea pedidos.
+    // Cada archivo pertenece a una droguería (por su nombre: pedsec = Suizo, DDS.txt = Del Sud, pedido.txt = Asoprofarma, o la que se
+    // elija). Se consulta cada producto en TODAS las droguerías; si tiene stock en la del archivo no está en falta y no entra. Los que
+    // faltan en esa se guardan, con o sin stock en otra droguería. Un producto que ya está (mismo origen) se omite. No crea pedidos.
     if (url.startsWith('/api/faltas')) {
       if (!puede.faltas) return sinPermiso();
       const vista = () => ({ droguerias: sitios().map(s => ({ id: s.id, nombre: s.nombre })), items: listaFaltas.listar() });
       if (req.method === 'GET' && url === '/api/faltas') return json(res, 200, vista());
       if (req.method === 'POST' && url === '/api/faltas/importar') {
-        const { archivo, nombre } = await leerBody(req, 3e6);
+        const { archivo, nombre, drogueria } = await leerBody(req, 3e6);
         return intentar(res, async () => {
           if (typeof archivo !== 'string' || !archivo) throw new Error('No llegó el contenido del archivo (está vacío o es demasiado grande). Elegí otro archivo.');
-          const { items, errores, lineas } = leerArchivo('suizo', Buffer.from(archivo, 'base64'));
+          const id = drogueria || drogueriaDeArchivo(nombre);
+          const origen = sitios().find(s => s.id === id);
+          if (!origen) throw new Error(`No sé de qué droguería es el archivo «${String(nombre ?? '').slice(0, 60)}». Elegila en la lista (pedsec = Suizo, DDS.txt = Del Sud, pedido.txt = Asoprofarma).`);
+          const { items, errores, lineas } = leerArchivo(origen.id, Buffer.from(archivo, 'base64'));
           const encontrados = await buscarEnTodas(items, sitios(), consultar);
           registrarSiEstan(encontrados.flatMap(p => [{ ean: p.ean, nombre: p.nombre }, ...p.droguerias.filter(d => d.encontrado).map(d => ({ ean: p.ean, nombre: p.nombre, drogueria: d.id, estado: d.estado, nombrePortal: d.nombrePortal }))]));
-          const r = listaFaltas.agregar(encontrados, { por: yo.usuario, archivo: String(nombre ?? '').slice(0, 80) });
+          const r = listaFaltas.agregar(encontrados, { origen: { id: origen.id, nombre: origen.nombre }, por: yo.usuario, archivo: String(nombre ?? '').slice(0, 80) });
           eventos.publicar({ tipo: 'productos' });
-          return json(res, 200, { lineas, enArchivo: items.length, totalErrores: errores.length, errores: errores.slice(0, 10), ...r, ...vista() });
+          return json(res, 200, { drogueria: { id: origen.id, nombre: origen.nombre }, lineas, enArchivo: items.length, totalErrores: errores.length, errores: errores.slice(0, 10), ...r, ...vista() });
         });
       }
-      // Vuelve a consultar TODO lo que está en la lista: lo que ahora tiene stock queda marcado.
+      // Vuelve a consultar TODO lo que está en la lista: lo que ya tiene stock en su droguería de origen sale de la lista.
       if (req.method === 'POST' && url === '/api/faltas/actualizar') {
         return intentar(res, async () => {
           const guardados = listaFaltas.listar();
           const todas = sitios();
+          const unicos = [...new Map(guardados.map(g => [g.ean, g])).values()];
           const encontrados = [];
-          for (let i = 0; i < guardados.length; i += 100) encontrados.push(...await buscarEnTodas(guardados.slice(i, i + 100).map(g => ({ ean: g.ean, nombre: g.nombre, cantidad: g.cantidad })), todas, consultar));
-          const r = guardados.length ? listaFaltas.actualizar(encontrados) : { conStock: 0 };
+          for (let i = 0; i < unicos.length; i += 100) encontrados.push(...await buscarEnTodas(unicos.slice(i, i + 100).map(g => ({ ean: g.ean, nombre: g.nombre, cantidad: g.cantidad })), todas, consultar));
+          const r = guardados.length ? listaFaltas.actualizar(encontrados) : { resueltos: 0, conStockEnOtra: 0 };
           return json(res, 200, { ...r, ...vista() });
         });
       }
       if (req.method === 'POST' && url === '/api/faltas/quitar') {
-        const { ean } = await leerBody(req);
-        return intentar(res, () => { listaFaltas.quitar(String(ean ?? '')); return json(res, 200, vista()); });
+        const { ean, origen } = await leerBody(req);
+        return intentar(res, () => { listaFaltas.quitar(String(ean ?? ''), String(origen ?? '')); return json(res, 200, vista()); });
       }
       if (req.method === 'POST' && url === '/api/faltas/vaciar') { listaFaltas.vaciar(); return json(res, 200, vista()); }
     }
