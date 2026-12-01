@@ -1,5 +1,6 @@
 // Pestaña «Lista de faltas»: se importa el archivo de faltas (formato Suizo) y se ve, en UNA línea por producto,
 // en qué droguerías hay: un recuadro de color por droguería (verde = hay, amarillo = poco, rojo = sin stock, gris = no aparece).
+// Es solo para MIRAR: no hay casillas ni botones para armar pedidos desde acá.
 
 let ultimaFaltas = null; // { r, nombre }: se conserva al cambiar de pestaña
 
@@ -45,51 +46,20 @@ function tablaFaltas() {
   const filas = () => r.productos.map((p, i) => ({ p, i })).filter(({ p }) => filtro === 'hay' ? hay(p) : filtro === 'nohay' ? !hay(p) : true);
   const fila = ({ p, i }) => `<tr>
       <td class="f-prod"><b>${esc(p.nombre)}</b><span class="cod">${esc(p.ean)}</span></td>
-      <td><input class="cant" type="number" min="1" max="999" value="${p.cantidad}" data-fq="${i}" aria-label="Cantidad de ${esc(p.nombre)}"></td>
-      ${p.droguerias.map((d, j) => `<td><label class="f-celda" title="${esc(d.nombrePortal || '')}">
-        <span class="chip ${claseDe(d)}">${esc(etiquetaDe(d))}</span>
-        ${d.encontrado ? `<input type="checkbox" data-fi="${i}" data-fj="${j}" aria-label="Agregar al pedido en ${esc(d.nombre)}">` : ''}</label></td>`).join('')}</tr>`;
+      <td class="f-cant">${p.cantidad}</td>
+      ${p.droguerias.map(d => `<td><span class="chip ${claseDe(d)}" title="${esc(d.nombrePortal || '')}">${esc(etiquetaDe(d))}</span></td>`).join('')}</tr>`;
 
-  const pintarCuerpo = () => { $('faltasCuerpo').innerHTML = filas().map(fila).join('') || `<tr><td colspan="${r.droguerias.length + 2}" class="vacio">Ningún producto con ese filtro.</td></tr>`; enlazar(); };
+  const pintarCuerpo = () => { $('faltasCuerpo').innerHTML = filas().map(fila).join('') || `<tr><td colspan="${r.droguerias.length + 2}" class="vacio">Ningún producto con ese filtro.</td></tr>`; };
   v.innerHTML = `<div class="tarjeta"><h3>${esc(nombre)}</h3>
     <div class="meta">${r.productos.length} producto${r.productos.length === 1 ? '' : 's'} · <b>${conStock}</b> con stock en alguna droguería · <b>${ninguna}</b> no aparece${ninguna === 1 ? '' : 'n'} en ninguna${r.totalErrores ? ` · <b>${r.totalErrores} línea${r.totalErrores === 1 ? '' : 's'} con error (no se consultan)</b>` : ''}</div>
     ${caidas.map(x => `<p class="msg err" style="margin:8px 0">${esc(x.d.nombre)}: no se pudo consultar (${esc(x.e.estado)}).</p>`).join('')}
     <div class="exportar" style="margin:10px 0"><b>Mostrar:</b>
       <select class="campo" id="faltasFiltro" aria-label="Filtro"><option value="todos">Todos</option><option value="hay">Solo los que hay en alguna droguería</option><option value="nohay">Solo los que no hay en ninguna</option></select></div>
     <div class="faltas-tabla"><table><thead><tr><th>Producto</th><th>Cant.</th>${r.droguerias.map(d => `<th>${esc(d.nombre)}</th>`).join('')}</tr></thead><tbody id="faltasCuerpo"></tbody></table></div>
-    <div class="acciones"><button class="btn mini" type="button" id="faltasAgregar" disabled>Agregar al pedido</button>
-      <button class="btn sec mini" type="button" id="faltasMarcar">Marcar una droguería con stock por producto</button>
-      <button class="btn sec mini" type="button" id="faltasCancelar">Limpiar</button></div>
-    <p class="ayuda">Tildá dónde pedir cada producto y tocá «Agregar al pedido»: queda un pedido nuevo a tu nombre, listo para exportar.</p></div>`;
+    <div class="acciones"><button class="btn sec mini" type="button" id="faltasCancelar">Quitar esta lista</button></div></div>`;
   $('faltasFiltro').value = filtro;
-  $('faltasFiltro').onchange = () => { filtro = v.dataset.filtro = $('faltasFiltro').value; pintarCuerpo(); actualizar(); };
+  $('faltasFiltro').onchange = () => { filtro = v.dataset.filtro = $('faltasFiltro').value; pintarCuerpo(); };
 
-  const marcas = () => [...v.querySelectorAll('[data-fi]')];
-  function actualizar() { const k = marcas().filter(c => c.checked).length; $('faltasAgregar').disabled = !k; $('faltasAgregar').textContent = k ? `Agregar ${k} al pedido` : 'Agregar al pedido'; }
-  function enlazar() { marcas().forEach(c => { c.onchange = actualizar; }); }
   pintarCuerpo();
   $('faltasCancelar').onclick = () => { ultimaFaltas = null; v.innerHTML = ''; v.dataset.filtro = ''; };
-  $('faltasMarcar').onclick = () => {
-    marcas().forEach(c => { c.checked = false; });
-    for (const { p, i } of filas()) {
-      const j = p.droguerias.findIndex(d => d.clase === 'ok');
-      const k = j >= 0 ? j : p.droguerias.findIndex(d => d.clase === 'low');
-      const caja = k >= 0 && v.querySelector(`[data-fi="${i}"][data-fj="${k}"]`);
-      if (caja) caja.checked = true;
-    }
-    actualizar();
-  };
-  $('faltasAgregar').onclick = async ev => {
-    const items = marcas().filter(c => c.checked).map(c => {
-      const p = r.productos[c.dataset.fi], d = p.droguerias[c.dataset.fj];
-      const cantidad = Math.max(1, Math.min(999, parseInt(v.querySelector(`[data-fq="${c.dataset.fi}"]`).value, 10) || 1));
-      return { drogueria: d.nombre, nombre: d.nombrePortal || p.nombre, cantidad, ean: p.ean, stock: d.estado };
-    });
-    ev.target.disabled = true;
-    try {
-      const ped = await api('/api/pedidos', { items, nota: `Desde la lista de faltas ${nombre}` });
-      ultimaFaltas = null;
-      ver('pedidos', { texto: `✓ Pedido #${ped.id} creado con ${ped.items.length} producto${ped.items.length === 1 ? '' : 's'}, listo para exportar.` });
-    } catch (e) { aviso(e.message, 'alerta'); ev.target.disabled = false; }
-  };
 }
