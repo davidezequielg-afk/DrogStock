@@ -1,12 +1,13 @@
 // Pestaña «Lista de faltas»: se importa un archivo de faltas (formato Suizo); cada producto se consulta en todas las droguerías y
 // queda guardado, en dos secciones: «Hay stock en alguna droguería» y «No hay en ninguna droguería». La lista se va completando:
 // un producto que ya está no se repite. Un recuadro de color por droguería: verde = hay, amarillo = poco, rojo = sin stock,
-// gris = no aparece / sin datos. Es solo para MIRAR (se puede quitar un producto de la lista): no hay pedidos.
+// gris = sin datos (no se pudo consultar). Es solo para MIRAR (se puede quitar un producto de la lista): no hay pedidos.
 
 let resumenImportacion = null; // lo que pasó con el último archivo importado
 
-const etiquetaDe = d => d?.encontrado ? d.estado : (d?.error ? 'Sin datos' : 'No aparece');
-const claseDe = d => d?.encontrado ? d.clase : 'neu';
+// Si una droguería no tiene el producto se muestra directamente «Sin stock» (rojo); «Sin datos» (gris) es cuando no se pudo consultar.
+const etiquetaDe = d => d?.encontrado ? d.estado : (d?.error ? 'Sin datos' : 'Sin stock');
+const claseDe = d => d?.encontrado ? d.clase : (d?.error ? 'neu' : 'no');
 
 async function pintarFaltas(mensaje) {
   const vista = $('vFaltas');
@@ -39,7 +40,7 @@ function dibujarFaltas(droguerias, items, mensaje) {
       <button class="btn" type="button" id="faltasElegir">Importar archivo de faltas…</button></div>` +
     (r ? `<p class="msg" style="margin:0 0 12px">✓ <b>${esc(r.archivo)}</b>: ${plural(r.enArchivo, 'producto', 'productos')} en el archivo · <b>${r.nuevos}</b> ${r.nuevos === 1 ? 'agregado' : 'agregados'} (${r.nuevosConStock} con stock en alguna droguería, ${r.nuevosSinStock} sin stock en ninguna) · ${r.yaEstaban} ${r.yaEstaban === 1 ? 'ya estaba (omitido)' : 'ya estaban (omitidos)'}${r.totalErrores ? ` · <b>${plural(r.totalErrores, 'línea', 'líneas')} con error</b> (no se consultan)` : ''}</p>` : '') +
     seccionFaltas('Hay stock en alguna droguería', 'Alguna droguería lo tiene (mirá en cuál en los recuadros verde o amarillo). Quitalo de la lista cuando ya lo resolviste.', conStock, droguerias) +
-    seccionFaltas('No hay en ninguna droguería', 'Ninguna droguería tiene stock (rojo) o no aparece (gris).', sinStock, droguerias) +
+    seccionFaltas('No hay en ninguna droguería', 'Ninguna droguería tiene stock (todo en rojo).', sinStock, droguerias) +
     (items.length ? '<div class="acciones"><button class="btn sec mini" type="button" id="faltasActualizar">Volver a consultar el stock</button><button class="btn sec mini" type="button" id="faltasVaciar">Vaciar la lista</button></div>' : '<p class="vacio">Todavía no hay productos. Importá un archivo para empezar.</p>');
 
   $('faltasElegir').onclick = () => $('faltasArchivo').click();
