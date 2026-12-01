@@ -1,7 +1,7 @@
-// Pestaña «Lista de faltas»: se importa un archivo de faltas (formato Suizo); cada producto se consulta en todas las droguerías
-// y SOLO entran a la lista los que no tienen stock en ninguna. La lista queda guardada y se va completando: un producto que ya
-// está no se repite. Un recuadro de color por droguería: verde = hay, amarillo = poco, rojo = sin stock, gris = no aparece / sin datos.
-// Es solo para MIRAR: no hay casillas ni pedidos.
+// Pestaña «Lista de faltas»: se importa un archivo de faltas (formato Suizo); cada producto se consulta en todas las droguerías y
+// queda guardado, en dos secciones: «Hay stock en alguna droguería» y «No hay en ninguna droguería». La lista se va completando:
+// un producto que ya está no se repite. Un recuadro de color por droguería: verde = hay, amarillo = poco, rojo = sin stock,
+// gris = no aparece / sin datos. Es solo para MIRAR (se puede quitar un producto de la lista): no hay pedidos.
 
 let resumenImportacion = null; // lo que pasó con el último archivo importado
 
@@ -15,26 +15,32 @@ async function pintarFaltas(mensaje) {
   dibujarFaltas(droguerias, items, mensaje);
 }
 
+function seccionFaltas(titulo, ayuda, items, droguerias) {
+  return `<div class="tarjeta"><h3>${titulo} <span class="meta">${items.length} producto${items.length === 1 ? '' : 's'}</span></h3><p class="ayuda" style="margin:0 0 6px">${ayuda}</p>` +
+    (items.length
+      ? `<div class="faltas-tabla"><table><thead><tr><th>Producto</th><th>Cant.</th>${droguerias.map(d => `<th>${esc(d.nombre)}</th>`).join('')}<th></th></tr></thead><tbody>${items.map(i => `<tr>
+          <td class="f-prod"><b>${esc(i.nombre)}</b><span class="cod">${esc(i.ean)}</span><span class="cod">desde ${esc(fecha(i.agregado))}${i.archivo ? ` · ${esc(i.archivo)}` : ''}</span></td>
+          <td class="f-cant">${i.cantidad}</td>
+          ${droguerias.map(d => { const e = i.estados[d.id]; return `<td><span class="chip ${claseDe(e)}" title="${esc(e?.nombrePortal || '')}">${esc(etiquetaDe(e))}</span></td>`; }).join('')}
+          <td><button class="btn sec mini" type="button" data-quitar="${esc(i.ean)}" title="Quitar de la lista">Quitar</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="vacio" style="margin:8px 0">Ninguno por ahora.</p>') + '</div>';
+}
+
 function dibujarFaltas(droguerias, items, mensaje) {
   const vista = $('vFaltas');
-  const conStockAhora = items.filter(i => i.hayStock).length;
-  const resumen = resumenImportacion;
+  const conStock = items.filter(i => i.hayStock), sinStock = items.filter(i => !i.hayStock);
+  const r = resumenImportacion;
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
   vista.innerHTML =
     (mensaje ? `<p class="msg ${mensaje.err ? 'err' : ''}">${esc(mensaje.texto)}</p>` : '') +
     `<div class="faltas-cab"><div><h2 style="margin:0 0 2px;font-size:1.125rem">Lista de faltas</h2>
-      <p class="ayuda" style="margin:0">Importá el archivo de faltas: se consulta cada producto en todas las droguerías y quedan en la lista solo los que <b>no tienen stock en ninguna</b>. Si importás otro archivo, los productos que ya están se omiten.</p></div>
+      <p class="ayuda" style="margin:0">Importá el archivo de faltas: se consulta cada producto en todas las droguerías y queda guardado en la sección que corresponda. Si importás otro archivo, los productos que ya están se omiten.</p></div>
       <input type="file" id="faltasArchivo" accept=".txt,.TXT,.csv,text/plain,*/*" hidden>
       <button class="btn" type="button" id="faltasElegir">Importar archivo de faltas…</button></div>` +
-    (resumen ? `<p class="msg" style="margin:0 0 12px">✓ <b>${esc(resumen.archivo)}</b>: ${resumen.enArchivo} producto${resumen.enArchivo === 1 ? '' : 's'} en el archivo · <b>${resumen.nuevos}</b> agregado${resumen.nuevos === 1 ? '' : 's'} a la lista · ${resumen.yaEstaban} ya estaba${resumen.yaEstaban === 1 ? '' : 'n'} (omitido${resumen.yaEstaban === 1 ? '' : 's'}) · ${resumen.conStock} tiene${resumen.conStock === 1 ? '' : 'n'} stock en alguna droguería (no se agrega${resumen.conStock === 1 ? '' : 'n'})${resumen.totalErrores ? ` · <b>${resumen.totalErrores} línea${resumen.totalErrores === 1 ? '' : 's'} con error</b> (no se consultan)` : ''}</p>` : '') +
-    `<div class="tarjeta"><h3>Productos en falta <span class="meta">${items.length} en la lista${conStockAhora ? ` · <b>${conStockAhora}</b> con stock ahora` : ''}</span></h3>` +
-    (items.length
-      ? `<div class="faltas-tabla"><table><thead><tr><th>Producto</th><th>Cant.</th>${droguerias.map(d => `<th>${esc(d.nombre)}</th>`).join('')}<th></th></tr></thead><tbody>${items.map(i => `<tr>
-          <td class="f-prod"><b>${esc(i.nombre)}</b>${i.hayStock ? ' <span class="chip ok">Ya hay stock</span>' : ''}<span class="cod">${esc(i.ean)}</span><span class="cod">desde ${esc(fecha(i.agregado))}${i.archivo ? ` · ${esc(i.archivo)}` : ''}</span></td>
-          <td class="f-cant">${i.cantidad}</td>
-          ${droguerias.map(d => { const e = i.estados[d.id]; return `<td><span class="chip ${claseDe(e)}" title="${esc(e?.nombrePortal || '')}">${esc(etiquetaDe(e))}</span></td>`; }).join('')}
-          <td><button class="btn sec mini" type="button" data-quitar="${esc(i.ean)}" title="Quitar de la lista">Quitar</button></td></tr>`).join('')}</tbody></table></div>
-        <div class="acciones"><button class="btn sec mini" type="button" id="faltasActualizar">Volver a consultar el stock</button><button class="btn sec mini" type="button" id="faltasVaciar">Vaciar la lista</button></div>`
-      : '<p class="vacio">Todavía no hay productos en falta. Importá un archivo para empezar.</p>') + '</div>';
+    (r ? `<p class="msg" style="margin:0 0 12px">✓ <b>${esc(r.archivo)}</b>: ${plural(r.enArchivo, 'producto', 'productos')} en el archivo · <b>${r.nuevos}</b> ${r.nuevos === 1 ? 'agregado' : 'agregados'} (${r.nuevosConStock} con stock en alguna droguería, ${r.nuevosSinStock} sin stock en ninguna) · ${r.yaEstaban} ${r.yaEstaban === 1 ? 'ya estaba (omitido)' : 'ya estaban (omitidos)'}${r.totalErrores ? ` · <b>${plural(r.totalErrores, 'línea', 'líneas')} con error</b> (no se consultan)` : ''}</p>` : '') +
+    seccionFaltas('Hay stock en alguna droguería', 'Alguna droguería lo tiene (mirá en cuál en los recuadros verde o amarillo). Quitalo de la lista cuando ya lo resolviste.', conStock, droguerias) +
+    seccionFaltas('No hay en ninguna droguería', 'Ninguna droguería tiene stock (rojo) o no aparece (gris).', sinStock, droguerias) +
+    (items.length ? '<div class="acciones"><button class="btn sec mini" type="button" id="faltasActualizar">Volver a consultar el stock</button><button class="btn sec mini" type="button" id="faltasVaciar">Vaciar la lista</button></div>' : '<p class="vacio">Todavía no hay productos. Importá un archivo para empezar.</p>');
 
   $('faltasElegir').onclick = () => $('faltasArchivo').click();
   $('faltasArchivo').onchange = async () => {
@@ -46,27 +52,27 @@ function dibujarFaltas(droguerias, items, mensaje) {
       const bytes = new Uint8Array(await f.arrayBuffer());
       let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
       $('faltasElegir').disabled = true; $('faltasElegir').textContent = 'Consultando las droguerías…';
-      const r = await api('/api/faltas/importar', { archivo: btoa(bin), nombre: f.name });
-      resumenImportacion = { archivo: f.name, enArchivo: r.enArchivo, nuevos: r.nuevos, yaEstaban: r.yaEstaban, conStock: r.conStock, totalErrores: r.totalErrores };
-      dibujarFaltas(r.droguerias, r.items);
+      const res = await api('/api/faltas/importar', { archivo: btoa(bin), nombre: f.name });
+      resumenImportacion = { archivo: f.name, enArchivo: res.enArchivo, nuevos: res.nuevos, yaEstaban: res.yaEstaban, nuevosConStock: res.nuevosConStock, nuevosSinStock: res.nuevosSinStock, totalErrores: res.totalErrores };
+      dibujarFaltas(res.droguerias, res.items);
     } catch (e) { pintarFaltas({ texto: e.message, err: true }).catch(() => {}); }
   };
   document.querySelectorAll('[data-quitar]').forEach(b => b.onclick = async () => {
     b.disabled = true;
-    try { const r = await api('/api/faltas/quitar', { ean: b.dataset.quitar }); dibujarFaltas(r.droguerias, r.items); }
+    try { const res = await api('/api/faltas/quitar', { ean: b.dataset.quitar }); dibujarFaltas(res.droguerias, res.items); }
     catch (e) { pintarFaltas({ texto: e.message, err: true }); }
   });
   if ($('faltasActualizar')) $('faltasActualizar').onclick = async ev => {
     ev.target.disabled = true; ev.target.textContent = 'Consultando…';
     try {
-      const r = await api('/api/faltas/actualizar', {});
+      const res = await api('/api/faltas/actualizar', {});
       resumenImportacion = null;
-      dibujarFaltas(r.droguerias, r.items, { texto: r.conStock ? `Ahora hay stock de ${r.conStock} producto${r.conStock === 1 ? '' : 's'} de la lista (están marcados «Ya hay stock»).` : 'Se volvió a consultar: ninguno tiene stock todavía.' });
+      dibujarFaltas(res.droguerias, res.items, { texto: `Se volvió a consultar el stock: ${res.conStock} con stock en alguna droguería, ${res.items.length - res.conStock} sin stock en ninguna.` });
     } catch (e) { pintarFaltas({ texto: e.message, err: true }); }
   };
   if ($('faltasVaciar')) $('faltasVaciar').onclick = async () => {
     if (!confirm('¿Vaciar toda la lista de faltas? No se puede deshacer.')) return;
-    try { const r = await api('/api/faltas/vaciar', {}); resumenImportacion = null; dibujarFaltas(r.droguerias, r.items); }
+    try { const res = await api('/api/faltas/vaciar', {}); resumenImportacion = null; dibujarFaltas(res.droguerias, res.items); }
     catch (e) { pintarFaltas({ texto: e.message, err: true }); }
   };
 }

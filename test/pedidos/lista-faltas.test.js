@@ -69,34 +69,33 @@ test('un PDF de verdad se rechaza con un mensaje claro; uno renombrado con forma
   assert.equal(leerArchivo('suizo', Buffer.from(linea)).items[0].ean, '7796285286644');   // el nombre "faltas2.pdf" no importa
 });
 
-test('lista de faltas guardada: solo entran los que no tienen stock en ninguna, los repetidos se omiten y se completa con cada archivo', async () => {
+test('lista de faltas guardada: entran todos, separados entre «hay en alguna» y «en ninguna»; los repetidos se omiten y se completa con cada archivo', async () => {
   const lista = crearListaFaltas(memoria());
-  const nuevos = [ITEMS[0], ITEMS[1], ITEMS[2]];                              // Aderm. (hay en Suizo), Actron (hay en Asopro), Nadie (no lo tiene nadie)
-  let r = lista.agregar(await buscarEnTodas(nuevos, SITIOS, consultar), { por: 'jefe', archivo: 'faltas1.txt' });
-  assert.deepEqual(r, { nuevos: 1, yaEstaban: 0, conStock: 2 });              // solo «NO LO TIENE NADIE» está en falta
-  assert.deepEqual(lista.listar().map(i => i.nombre), ['NO LO TIENE NADIE']);
+  let r = lista.agregar(await buscarEnTodas([ITEMS[0], ITEMS[1], ITEMS[2]], SITIOS, consultar), { por: 'jefe', archivo: 'faltas1.txt' });
+  assert.deepEqual(r, { nuevos: 3, yaEstaban: 0, nuevosConStock: 2, nuevosSinStock: 1 });   // Aderm. y Actron hay en alguna; «Nadie» en ninguna
+  assert.deepEqual(lista.listar().map(i => [i.nombre, i.hayStock]), [['ADERMICINA crx30 g', true], ['ACTRON PED 4%', true], ['NO LO TIENE NADIE', false]]);
   assert.equal(lista.listar()[0].por, 'jefe');
-  // otro archivo: el mismo producto (se omite) y uno nuevo que tampoco tiene nadie
+  // otro archivo: dos que ya estaban (se omiten) y uno nuevo que tampoco tiene nadie
   const otro = { ean: '7790000000002', nombre: 'OTRO SIN STOCK', cantidad: 3 };
   r = lista.agregar(await buscarEnTodas([ITEMS[2], otro, ITEMS[0]], SITIOS, consultar), { por: 'jefe', archivo: 'faltas2.txt' });
-  assert.deepEqual(r, { nuevos: 1, yaEstaban: 1, conStock: 1 });
-  assert.deepEqual(lista.listar().map(i => i.nombre), ['NO LO TIENE NADIE', 'OTRO SIN STOCK']);   // se fue guardando
-  // volver a consultar: aparece stock de uno de la lista → queda marcado
+  assert.deepEqual(r, { nuevos: 1, yaEstaban: 2, nuevosConStock: 0, nuevosSinStock: 1 });
+  assert.equal(lista.listar().length, 4);                                                    // se fue guardando
+  // volver a consultar: aparece stock de uno de los que no había → pasa a la sección «hay en alguna»
   CATALOGO.Suizo['7790000000002'] = ['OTRO', 'Disponible'];
   try {
     const guardados = lista.listar();
     const act = lista.actualizar(await buscarEnTodas(guardados.map(g => ({ ean: g.ean, nombre: g.nombre, cantidad: g.cantidad })), SITIOS, consultar));
-    assert.equal(act.conStock, 1);
-    assert.deepEqual(lista.listar().map(i => [i.nombre, i.hayStock]), [['NO LO TIENE NADIE', false], ['OTRO SIN STOCK', true]]);
+    assert.equal(act.conStock, 3);
+    assert.equal(lista.listar().find(i => i.ean === '7790000000002').hayStock, true);
   } finally { delete CATALOGO.Suizo['7790000000002']; }
   lista.quitar('7790000000001');
-  assert.deepEqual(lista.listar().map(i => i.nombre), ['OTRO SIN STOCK']);
+  assert.equal(lista.listar().length, 3);
   assert.throws(() => lista.quitar('7790000000001'), /no está en la lista/);
   lista.vaciar();
   assert.deepEqual(lista.listar(), []);
 });
 
-test('HTTP: lista de faltas — importar, no repetir, volver a consultar, quitar y vaciar; solo para quien tiene el permiso', async () => {
+test('HTTP: lista de faltas — importar, dos grupos, no repetir, volver a consultar, quitar y vaciar; solo para quien tiene el permiso', async () => {
   const usuarios = crearUsuarios(memoria());
   await usuarios.crear({ usuario: 'enc', clave: '3333', rol: 'encargado' });
   await usuarios.crear({ usuario: 'ana', clave: '1111' });
@@ -120,19 +119,19 @@ test('HTTP: lista de faltas — importar, no repetir, volver a consultar, quitar
 
     const r = await pedir('/api/faltas/importar', { cookie: enc, cuerpo: { archivo, nombre: 'faltas1.txt' } });
     assert.equal(r.status, 200);
-    assert.deepEqual([r.body.enArchivo, r.body.nuevos, r.body.yaEstaban, r.body.conStock, r.body.totalErrores], [2, 1, 0, 1, 1]);
+    assert.deepEqual([r.body.enArchivo, r.body.nuevos, r.body.yaEstaban, r.body.nuevosConStock, r.body.nuevosSinStock, r.body.totalErrores], [2, 2, 0, 1, 1, 1]);
     assert.deepEqual(r.body.droguerias.map(d => d.nombre), ['Suizo', 'Del Sud', 'Asoprofarma']);
-    assert.deepEqual(r.body.items.map(i => i.nombre), ['NO LO TIENE NADIE']);                   // la Adermicina tiene stock: no entra
-    assert.equal(r.body.items[0].estados.suizo.estado, 'No aparece');
+    assert.deepEqual(r.body.items.map(i => [i.nombre, i.hayStock]), [['ADERMICINA crx30 g', true], ['NO LO TIENE NADIE', false]]);   // ambos quedan; uno con stock en alguna, otro en ninguna
+    assert.equal(r.body.items[1].estados.suizo.estado, 'No aparece');
 
     const otra = await pedir('/api/faltas/importar', { cookie: enc, cuerpo: { archivo, nombre: 'faltas2.txt' } });
-    assert.deepEqual([otra.body.nuevos, otra.body.yaEstaban], [0, 1]);                           // el mismo producto: se omite
-    assert.equal(otra.body.items.length, 1);
+    assert.deepEqual([otra.body.nuevos, otra.body.yaEstaban], [0, 2]);                           // los mismos productos: se omiten
+    assert.equal(otra.body.items.length, 2);
 
     const act = await pedir('/api/faltas/actualizar', { cookie: enc, cuerpo: {} });
-    assert.equal(act.status, 200); assert.equal(act.body.conStock, 0);
+    assert.equal(act.status, 200); assert.equal(act.body.conStock, 1);
     assert.equal((await pedir('/api/faltas/quitar', { cookie: enc, cuerpo: { ean: '9999999999999' } })).status, 400);
-    assert.equal((await pedir('/api/faltas/quitar', { cookie: enc, cuerpo: { ean: '7790000000001' } })).body.items.length, 0);
+    assert.equal((await pedir('/api/faltas/quitar', { cookie: enc, cuerpo: { ean: '7790000000001' } })).body.items.length, 1);
     await pedir('/api/faltas/importar', { cookie: enc, cuerpo: { archivo } });
     assert.equal((await pedir('/api/faltas/vaciar', { cookie: enc, cuerpo: {} })).body.items.length, 0);
   } finally { srv.close(); }

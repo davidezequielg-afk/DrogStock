@@ -1,6 +1,6 @@
-// CAPA APLICACIÓN: lista de productos EN FALTA, guardada. Al importar un archivo de faltas se consulta cada producto en todas
-// las droguerías y solo entran a la lista los que NO tienen stock en ninguna. Un producto que ya está no se repite (se omite),
-// así la lista se va completando con cada archivo.
+// CAPA APLICACIÓN: lista de faltas, guardada. Al importar un archivo se consulta cada producto en todas las droguerías y TODOS
+// quedan en la lista, que se muestra en dos secciones: los que tienen stock en alguna droguería y los que no hay en ninguna.
+// Un producto que ya está no se repite (se omite), así la lista se va completando con cada archivo.
 export const tieneStock = estados => Object.values(estados ?? {}).some(e => e?.clase === 'ok' || e?.clase === 'low');
 
 const estadosDe = p => Object.fromEntries(p.droguerias.map(d => [d.id, {
@@ -15,17 +15,18 @@ export function crearListaFaltas(almacen, { reloj = () => new Date() } = {}) {
   return {
     listar: () => leer().items.map(conMarca),
 
-    // encontrados: lo que devuelve buscarEnTodas() sobre el archivo. Devuelve { nuevos, yaEstaban, conStock }.
+    // encontrados: lo que devuelve buscarEnTodas() sobre el archivo.
+    // Devuelve { nuevos, yaEstaban, nuevosConStock, nuevosSinStock }.
     agregar(encontrados, { por = '', archivo = '' } = {}) {
       const d = leer();
       const ya = new Set(d.items.map(i => i.ean));
-      const r = { nuevos: 0, yaEstaban: 0, conStock: 0 };
+      const r = { nuevos: 0, yaEstaban: 0, nuevosConStock: 0, nuevosSinStock: 0 };
       for (const p of encontrados) {
-        const estados = estadosDe(p);
-        if (tieneStock(estados)) { r.conStock++; continue; }        // hay en alguna droguería: no está en falta
         if (ya.has(p.ean)) { r.yaEstaban++; continue; }             // ya estaba en la lista: se omite
+        const estados = estadosDe(p);
         d.items.push({ ean: p.ean, nombre: p.nombre, cantidad: p.cantidad, agregado: reloj().toISOString(), por, archivo, estados, actualizado: reloj().toISOString() });
         ya.add(p.ean); r.nuevos++;
+        if (tieneStock(estados)) r.nuevosConStock++; else r.nuevosSinStock++;
       }
       almacen.guardar(d);
       return r;

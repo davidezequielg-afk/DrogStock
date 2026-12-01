@@ -38,12 +38,12 @@ LISTA DE PRODUCTOS (solo administrador)
 
 LISTA DE FALTAS
   - Pestana "Lista de faltas": se importa el archivo de faltas (formato de Suizo). Cada producto se consulta solo en todas las
-    droguerias y a la lista entran UNICAMENTE los que no tienen stock en ninguna.
-  - La lista queda guardada (datos\lista-faltas.json) y se va completando: si se importa otro archivo, los productos que ya
-    estan se omiten.
+    droguerias y queda guardado (datos\lista-faltas.json) en dos secciones:
+      * "Hay stock en alguna drogueria": se ve en cual (verde o amarillo) y se puede quitar con "Quitar".
+      * "No hay en ninguna drogueria".
+  - La lista se va completando: si se importa otro archivo, los productos que ya estan se omiten.
   - Recuadro por drogueria: verde (hay), amarillo (poco), rojo (sin stock) o gris (no aparece / sin datos).
-  - "Volver a consultar el stock" actualiza todo y marca "Ya hay stock" lo que aparecio. "Quitar" saca un producto y
-    "Vaciar la lista" borra todo.
+  - "Volver a consultar el stock" actualiza todo (un producto pasa solo de una seccion a la otra). "Vaciar la lista" borra todo.
   - La ven los encargados y el administrador; el administrador puede cambiarlo en la pestana "Administracion".
 
 USUARIOS Y PERMISOS

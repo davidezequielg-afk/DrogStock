@@ -255,8 +255,8 @@ export function crearManejador({
     }
 
     // --- Lista de faltas (quien tenga el permiso) -----------------------------------------------------------------
-    // Se importa un archivo (formato Suizo), se consulta cada producto en TODAS las droguerías y solo entran a la lista guardada los que
-    // no tienen stock en ninguna. Un producto que ya está se omite. No crea pedidos.
+    // Se importa un archivo (formato Suizo), se consulta cada producto en TODAS las droguerías y quedan guardados todos, en dos grupos:
+    // con stock en alguna droguería / sin stock en ninguna. Un producto que ya está se omite. No crea pedidos.
     if (url.startsWith('/api/faltas')) {
       if (!puede.faltas) return sinPermiso();
       const vista = () => ({ droguerias: sitios().map(s => ({ id: s.id, nombre: s.nombre })), items: listaFaltas.listar() });
