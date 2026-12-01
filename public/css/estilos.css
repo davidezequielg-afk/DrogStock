@@ -573,3 +573,15 @@
 .celda-disp { display: inline-flex; flex-direction: column; gap: 4px; font-size: .8125rem }
 .celda-disp small { font-weight: 400; color: var(--mut) }
 .disp-aviso { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--ok-bg); color: var(--ok-tx); font-size: .875rem }
+
+/* ── Lista de faltas: una línea por producto, un recuadro de color por droguería ───────────────── */
+.faltas-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px }
+.faltas-tabla { overflow-x: auto; margin: 6px 0 }
+.faltas-tabla table { width: 100%; border-collapse: collapse; min-width: 520px }
+.faltas-tabla th { text-align: left; font-size: .8125rem; color: var(--mut); font-weight: 600; padding: 6px 8px }
+.faltas-tabla td { padding: 8px; border-top: 1px solid var(--line, #e2e8f0); vertical-align: middle }
+.faltas-tabla .f-prod { min-width: 220px }
+.faltas-tabla .f-prod .cod { display: block }
+.faltas-tabla .vacio { text-align: center; color: var(--mut) }
+.f-celda { display: inline-flex; align-items: center; gap: 8px; cursor: pointer }
+.f-celda .chip { font-size: .8125rem; padding: 3px 12px; white-space: nowrap }

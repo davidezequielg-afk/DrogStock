@@ -2,8 +2,9 @@
 
 function ver(v, mensaje) {
   for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', t.dataset.v === v);
-  for (const [id, nombre] of [['vStock', 'stock'], ['vCarrito', 'carrito'], ['vPedidos', 'pedidos'], ['vProductos', 'productos'], ['vUsuarios', 'usuarios'], ['vAdmin', 'admin']]) $(id).hidden = nombre !== v;
+  for (const [id, nombre] of [['vStock', 'stock'], ['vCarrito', 'carrito'], ['vFaltas', 'faltas'], ['vPedidos', 'pedidos'], ['vProductos', 'productos'], ['vUsuarios', 'usuarios'], ['vAdmin', 'admin']]) $(id).hidden = nombre !== v;
   if (v === 'carrito') pintarCarrito();
+  if (v === 'faltas') pintarFaltas();
   if (v === 'pedidos') pintarPedidos(mensaje).catch(e => { $('vPedidos').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
   if (v === 'productos') pintarProductos().catch(e => { $('vProductos').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
   if (v === 'admin') pintarAdministracion().catch(e => { $('vAdmin').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
@@ -28,6 +29,7 @@ api('/api/yo').then(u => {
   $('tabAdmin').hidden = u.rol !== 'admin';
   const P = u.permisos || {};
   $('tabCarrito').hidden = !P.pedir;
+  $('tabFaltas').hidden = !P.exportar; // la lista de faltas es para quien importa archivos (encargados y admin)
   $('tabProductos').hidden = !P.productos;
   $('tabPedidos').hidden = !(P.pedir || P.verTodos || P.resolver || P.exportar || P.faltantes);
   $('tabPedidos').textContent = P.verTodos ? 'Pedidos recibidos' : 'Mis pedidos';

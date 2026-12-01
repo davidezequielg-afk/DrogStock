@@ -92,16 +92,10 @@ async function pintarPedidos(mensaje, silencioso = false) {
         if (f.size > 600_000) throw new Error('El archivo es demasiado grande (máximo 600 KB).');
         const base = s => s.toLowerCase().replace(/\.[^.]*$/, '');
         const id = (SITIOS.find(x => x.archivo && base(x.archivo) === base(f.name)) || SITIOS.find(x => EXPORTABLES.includes(x.id) && f.name.toLowerCase().includes(x.id)) || {}).id; // adivina la droguería por el nombre
-        if (/falta/i.test(f.name)) $('impDrogueria').value = 'todas'; // una lista de faltas: se ve en todas las droguerías
-        else if (id) $('impDrogueria').value = id;
+        if (id) $('impDrogueria').value = id;
         const bytes = new Uint8Array(await f.arrayBuffer());
         let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
         const cuerpo = { drogueria: $('impDrogueria').value, archivo: btoa(bin), nombre: f.name };
-        if ($('impDrogueria').value === 'todas') {
-          vista.innerHTML = '<div class="carga"><span class="spin"></span>Buscando cada producto en las droguerías…</div>';
-          const lista = await api('/api/importar/buscar', { archivo: cuerpo.archivo, nombre: f.name });
-          return mostrarFaltas(vista, lista, f.name, recargar);
-        }
         const r = await api('/api/importar', cuerpo);
         const nombreDrog = $('impDrogueria').selectedOptions[0].textContent;
         vista.innerHTML = `<div class="tarjeta"><h3>Importar ${esc(f.name)} → ${esc(nombreDrog)}</h3>
@@ -193,53 +187,6 @@ async function pintarPedidos(mensaje, silencioso = false) {
 }
 
 // Lista de faltas: cada producto en cada droguería (dónde aparece y con qué estado) y la opción de agregarlo al pedido.
-function mostrarFaltas(vista, r, nombreArchivo, recargar) {
-  const n = r.droguerias.length;
-  const conStock = r.productos.filter(p => p.droguerias.some(d => d.clase === 'ok' || d.clase === 'low')).length;
-  const ninguna = r.productos.filter(p => !p.droguerias.some(d => d.encontrado)).length;
-  const caidas = r.droguerias.map((d, j) => ({ d, e: r.productos[0]?.droguerias[j] })).filter(x => x.e?.error && r.productos.every(p => p.droguerias.find(y => y.id === x.d.id)?.error));
-  const fila = (p, i) => `<div class="fila-faltas">
-      <div><b>${esc(p.nombre)}</b><br><span class="cod">${esc(p.ean)}</span></div>
-      <input class="cant" type="number" min="1" max="999" value="${p.cantidad}" data-fq="${i}" aria-label="Cantidad de ${esc(p.nombre)}">
-      ${p.droguerias.map((d, j) => `<div class="celda-f"><span class="chip ${d.clase}">${esc(d.encontrado ? d.estado : (d.error ? 'Sin datos' : 'No aparece'))}</span>
-        ${d.encontrado ? `<label><input type="checkbox" data-fi="${i}" data-fj="${j}"> Agregar</label>${d.nombrePortal ? `<span class="cod" title="${esc(d.nombrePortal)}">${esc(d.nombrePortal)}</span>` : ''}` : ''}</div>`).join('')}</div>`;
-  vista.innerHTML = `<div class="tarjeta"><h3>${esc(nombreArchivo)} → todas las droguerías</h3>
-    <div class="meta">${r.productos.length} producto${r.productos.length === 1 ? '' : 's'} · ${conStock} con stock en alguna droguería · ${ninguna} no aparece${ninguna === 1 ? '' : 'n'} en ninguna${r.totalErrores ? ` · <b>${r.totalErrores} línea${r.totalErrores === 1 ? '' : 's'} con error (no se consultan)</b>` : ''}</div>
-    ${caidas.map(x => `<p class="msg err" style="margin:8px 0">${esc(x.d.nombre)}: no se pudo consultar (${esc(x.e.estado)}).</p>`).join('')}
-    <div class="tabla-faltas"><div class="fila-faltas cab" style="--n:${n}"><div>Producto</div><div>Cantidad</div>${r.droguerias.map(d => `<div>${esc(d.nombre)}</div>`).join('')}</div>
-      <div style="--n:${n}">${r.productos.map(fila).join('')}</div></div>
-    <div class="acciones"><button class="btn mini" type="button" id="faltasAgregar" disabled>Agregar al pedido</button>
-      <button class="btn sec mini" type="button" id="faltasMarcar">Marcar la primera con stock</button>
-      <button class="btn sec mini" type="button" id="faltasCancelar">Cancelar</button></div>
-    <p class="ayuda">Lo que agregues queda como un pedido nuevo a tu nombre, listo para <b>Exportar pendientes</b>.</p></div>`;
-  vista.querySelectorAll('.fila-faltas').forEach(f => f.style.setProperty('--n', n));
-  const marcas = () => [...vista.querySelectorAll('[data-fi]')];
-  const actualizar = () => { const k = marcas().filter(c => c.checked).length; $('faltasAgregar').disabled = !k; $('faltasAgregar').textContent = k ? `Agregar ${k} al pedido` : 'Agregar al pedido'; };
-  vista.addEventListener('change', actualizar);
-  $('faltasCancelar').onclick = () => { vista.innerHTML = ''; };
-  $('faltasMarcar').onclick = () => {
-    marcas().forEach(c => { c.checked = false; });
-    r.productos.forEach((p, i) => {
-      const j = p.droguerias.findIndex(d => d.clase === 'ok');
-      const k = j >= 0 ? j : p.droguerias.findIndex(d => d.clase === 'low');
-      if (k >= 0) vista.querySelector(`[data-fi="${i}"][data-fj="${k}"]`).checked = true;
-    });
-    actualizar();
-  };
-  $('faltasAgregar').onclick = async ev => {
-    const items = marcas().filter(c => c.checked).map(c => {
-      const p = r.productos[c.dataset.fi], d = p.droguerias[c.dataset.fj];
-      const cantidad = Math.max(1, Math.min(999, parseInt(vista.querySelector(`[data-fq="${c.dataset.fi}"]`).value, 10) || 1));
-      return { drogueria: d.nombre, nombre: d.nombrePortal || p.nombre, cantidad, ean: p.ean, stock: d.estado };
-    });
-    ev.target.disabled = true;
-    try {
-      const ped = await api('/api/pedidos', { items, nota: `Desde la lista de faltas ${nombreArchivo}` });
-      aviso(`✓ Pedido #${ped.id} creado con ${ped.items.length} producto${ped.items.length === 1 ? '' : 's'}`, 'ok');
-      recargar();
-    } catch (e) { aviso(e.message, 'alerta'); ev.target.disabled = false; }
-  };
-}
 
 function htmlListaPedidos(todos, P) {
   let html = '';
@@ -247,7 +194,7 @@ function htmlListaPedidos(todos, P) {
   if (P.exportar) {
     const botones = SITIOS.filter(x => EXPORTABLES.includes(x.id)).map(x => `<button class="btn sec mini" type="button" data-exp="${esc(x.id)}">${esc(x.nombre)}</button>`).join('');
     html += `<div class="exportar"><b>Exportar pendientes:</b>${botones}<span class="ayuda" style="margin:0 0 0 4px">Un archivo por droguería con todo lo pendiente, listo para subir a su portal.</span></div>`;
-    const opciones = `<option value="todas">Lista de faltas (formato Suizo) → ver en todas</option>` + SITIOS.filter(x => EXPORTABLES.includes(x.id)).map(x => `<option value="${esc(x.id)}">${esc(x.nombre)}</option>`).join('');
+    const opciones = SITIOS.filter(x => EXPORTABLES.includes(x.id)).map(x => `<option value="${esc(x.id)}">${esc(x.nombre)}</option>`).join('');
     html += `<div class="exportar"><b>Importar pedido:</b><select class="campo" id="impDrogueria" aria-label="Droguería del archivo">${opciones}</select>
       <input type="file" id="impArchivo" accept=".txt,.TXT,text/plain,*/*" hidden>
       <button class="btn sec mini" type="button" id="impElegir">Elegir archivo…</button>
