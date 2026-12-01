@@ -384,7 +384,7 @@ export function crearManejador({
     if (req.method === 'GET' && url === '/api/eventos') return eventos.suscribir(res, yo.usuario);
     if (req.method === 'GET' && url === '/api/seguimiento') return json(res, 200, estadoSeguimiento());
 
-    if (req.method === 'GET' && url === '/api/faltantes') return json(res, 200, faltantes.listar({ ...yo, todos: puede.verTodos || puede.faltantes }));
+    if (req.method === 'GET' && url === '/api/faltantes') return json(res, 200, faltantes.listar({ ...yo, todos: puede.verTodos || puede.faltantes || puede.verFaltantes }));
 
     const marcarFalta = url.match(/^\/api\/pedidos\/(\d+)\/falta$/);
     if (req.method === 'POST' && marcarFalta) {

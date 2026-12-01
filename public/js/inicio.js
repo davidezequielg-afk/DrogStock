@@ -29,7 +29,7 @@ api('/api/yo').then(u => {
   const P = u.permisos || {};
   $('tabCarrito').hidden = !P.pedir;
   $('tabProductos').hidden = !P.productos;
-  $('tabPedidos').hidden = !(P.pedir || P.verTodos || P.resolver || P.exportar || P.faltantes);
+  $('tabPedidos').hidden = !(P.pedir || P.verTodos || P.resolver || P.exportar || P.faltantes || P.verFaltantes);
   $('tabPedidos').textContent = P.verTodos ? 'Pedidos recibidos' : 'Mis pedidos';
   conectarEnVivo();
   // El servidor avisa al administrador si se reemplazaron archivos del programa y sigue corriendo con el código anterior.
