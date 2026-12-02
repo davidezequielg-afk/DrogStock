@@ -17,15 +17,15 @@
     <div class="quien"><span id="saludo" hidden>Hola, <b id="nombreUsuario"></b></span><button class="btn sec mini" id="salir" type="button" hidden>Salir</button><a class="btn sec mini" id="entrar" href="/login" hidden style="text-decoration:none">Ingresar</a></div>
   </div>
   <div id="avisoSesiones"></div>
-  <nav class="tabs" id="tabs" role="tablist" aria-label="Secciones">
-    <button class="tab" role="tab" data-v="stock" id="tabStock" aria-controls="vStock" aria-selected="true">Stock</button>
-    <button class="tab" role="tab" data-v="faltas" id="tabFaltas" aria-controls="vFaltas" tabindex="-1">Lista de faltas</button>
-    <button class="tab" role="tab" data-v="productos" id="tabProductos" aria-controls="vProductos" tabindex="-1" hidden>Productos</button>
-    <button class="tab" role="tab" data-v="usuarios" id="tabUsuarios" aria-controls="vUsuarios" tabindex="-1" hidden>Usuarios</button>
-    <button class="tab" role="tab" data-v="admin" id="tabAdmin" aria-controls="vAdmin" tabindex="-1" hidden>Administración</button>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab" role="tab" data-v="stock" aria-selected="true">Stock</button>
+    <button class="tab" role="tab" data-v="faltas" id="tabFaltas">Lista de faltas</button>
+    <button class="tab" role="tab" data-v="productos" id="tabProductos" hidden>Productos</button>
+    <button class="tab" role="tab" data-v="usuarios" id="tabUsuarios" hidden>Usuarios</button>
+    <button class="tab" role="tab" data-v="admin" id="tabAdmin" hidden>Administración</button>
   </nav>
 
-  <div id="vStock" role="tabpanel" aria-labelledby="tabStock">
+  <div id="vStock">
   <form id="form" autocomplete="off">
     <div class="buscador">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -33,7 +33,7 @@
       <button class="btn" id="buscar" type="submit">Buscar</button>
     </div>
     <p class="ayuda">Para varios productos a la vez, separalos con coma.</p>
-    <div class="sitios" id="sitios" role="group" aria-labelledby="sitiosEt"><span class="sitios-et" id="sitiosEt">Buscar en:</span></div>
+    <fieldset class="sitios" id="sitios"><legend>Droguerías</legend></fieldset>
   </form>
 
   <section id="resultados" aria-live="polite">
@@ -42,16 +42,15 @@
   </div>
 
   <div id="avisos" role="status" aria-live="polite"></div>
-  <section id="vFaltas" role="tabpanel" aria-labelledby="tabFaltas" hidden></section>
-  <section id="vProductos" role="tabpanel" aria-labelledby="tabProductos" hidden></section>
-  <section id="vUsuarios" role="tabpanel" aria-labelledby="tabUsuarios" hidden></section>
-  <section id="vAdmin" role="tabpanel" aria-labelledby="tabAdmin" hidden></section>
+  <section id="vFaltas" hidden></section>
+  <section id="vProductos" hidden></section>
+  <section id="vUsuarios" hidden></section>
+  <section id="vAdmin" hidden></section>
 </main>
 
 <script src="/js/comun.js"></script>
 <script src="/js/agrupar.js"></script>
 <script src="/js/paginas.js"></script>
-<script src="/js/mensajes.js"></script>
 <script src="/js/stock.js"></script>
 <script src="/js/faltas.js"></script>
 <script src="/js/usuarios.js"></script>

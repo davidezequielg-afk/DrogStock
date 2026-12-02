@@ -1,7 +1,7 @@
 // Arranque: pestañas, cierre de sesión y datos del usuario conectado. Se carga al final.
 
 function ver(v, mensaje) {
-  for (const t of document.querySelectorAll('.tab')) { t.setAttribute('aria-selected', t.dataset.v === v); t.tabIndex = t.dataset.v === v ? 0 : -1; }   // (con teclado: Tab llega a la pestaña activa y las flechas pasan a las otras)
+  for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', t.dataset.v === v);
   for (const [id, nombre] of [['vStock', 'stock'], ['vFaltas', 'faltas'], ['vProductos', 'productos'], ['vUsuarios', 'usuarios'], ['vAdmin', 'admin']]) $(id).hidden = nombre !== v;
   if (v === 'faltas') pintarFaltas().catch(e => { $('vFaltas').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
   if (v === 'productos') pintarProductos().catch(e => { $('vProductos').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; });
@@ -10,16 +10,6 @@ function ver(v, mensaje) {
 }
 
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => ver(t.dataset.v));
-
-// Flechas, Inicio y Fin cambian de pestaña (solo entre las que se ven).
-$('tabs').onkeydown = ev => {
-  const tabs = [...document.querySelectorAll('.tab')].filter(t => !t.hidden);
-  const i = tabs.indexOf(document.activeElement);
-  if (i < 0) return;
-  const destino = { ArrowRight: tabs[(i + 1) % tabs.length], ArrowLeft: tabs[(i - 1 + tabs.length) % tabs.length], Home: tabs[0], End: tabs[tabs.length - 1] }[ev.key];
-  if (!destino) return;
-  ev.preventDefault(); destino.focus(); ver(destino.dataset.v);
-};
 
 $('salir').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.replace('/login'); };
 
