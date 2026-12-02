@@ -64,19 +64,22 @@ function pintar() {
     paginaDe[consulta] = pagina;
     const celda = (g, d) => {
       const f = g.celdas[d];
-      if (!f) return caidas.has(d) ? '<span class="chip neu">Sin datos</span>' : '<span class="f-nada">—</span>';
+      if (!f) return caidas.has(d) ? `<span class="chip neu" title="No se pudo consultar ${esc(d)}">Sin datos</span>` : `<span class="f-nada" title="${esc(d)} no tiene este producto">—</span>`;
       return `<span class="chip ${estado(f.stock)}" title="${esc(d)}: ${esc(f.nombre)}${f.ean ? ` · código ${esc(f.ean)}` : ''}">${esc(f.stock)}</span>`;   // al pasar el mouse se ve cómo lo llama esa droguería y su código de barras
     };
     const fila = g => {
       return `<tr><td class="f-prod"><b>${esc(nombreVisible(g))}</b></td>${drogs.map(d => `<td class="f-estado">${celda(g, d)}</td>`).join('')}</tr>`;
     };
-    const notas = avisos.map(f => `<p class="msg ${String(f.stock).startsWith('error') ? 'err' : ''}" style="margin:6px 0">${esc(f.drogueria)}: ${esc(f.stock)}</p>`).join('');
+    const notas = avisos.map(f => htmlDeAviso(f, yo?.rol === 'admin', esc)).join('');
+    const hayAusentes = items.some(g => drogs.some(d => !g.celdas[d]));
+    const hayCaidas = caidas.size > 0 && items.some(g => [...caidas].some(d => !g.celdas[d]));
+    const leyenda = hayAusentes || hayCaidas ? `<p class="ayuda leyenda">${hayAusentes ? '<b>—</b> esa droguería no tiene el producto.' : ''}${hayAusentes && hayCaidas ? ' ' : ''}${hayCaidas ? '<b>Sin datos</b>: no se pudo consultar esa droguería.' : ''}</p>` : '';
     const titulo = consulta !== '*' && variasConsultas ? `<h3>${esc(consulta)}</h3>` : '';
     bloques += `<div class="sub">${titulo}${notas}${visibles.length
-      ? `<div class="faltas-tabla stock-tabla"><table><thead><tr><th>Producto</th>${drogs.map(d => `<th>${esc(d)}</th>`).join('')}</tr></thead><tbody>${items.map(fila).join('')}</tbody></table></div>${htmlPaginador(consulta, visibles.length, pagina)}`
+      ? `<div class="faltas-tabla stock-tabla"><table><thead><tr><th>Producto</th>${drogs.map(d => `<th>${esc(d)}</th>`).join('')}</tr></thead><tbody>${items.map(fila).join('')}</tbody></table></div>${leyenda}${htmlPaginador(consulta, visibles.length, pagina)}`
       : `<ul class="lista"><li class="aviso">${grupos.length ? 'Ningún producto con stock para esta búsqueda.' : 'Sin resultados para esta búsqueda.'}</li></ul>`}</div>`;
   }
-  $('resultados').innerHTML = `<div class="barra"><div class="resumen"><b>${total}</b> productos · <b>${conStock}</b> con stock en alguna droguería${msConsulta != null ? ` · ${(msConsulta / 1000).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s` : ''}${verificando ? ' · <span class="verif"><span class="spin"></span>confirmando por código de barras…</span>' : ''}</div>
+  $('resultados').innerHTML = `<div class="barra"><div class="resumen"><b>${total}</b> productos · <b>${conStock}</b> con stock en alguna droguería${msConsulta != null ? ` · ${(msConsulta / 1000).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s` : ''}${verificando ? ' · <span class="verif" title="Puede juntar en una sola línea productos que son el mismo escritos distinto"><span class="spin"></span>confirmando por código de barras…</span>' : ''}</div>
     <label class="switch"><input type="checkbox" id="solo" ${soloStock ? 'checked' : ''}> Solo con stock</label></div>${bloques}`;
   $('solo').onchange = () => { paginaDe = {}; pintar(); };
   // Al cambiar de página, la confirmación por código de barras sigue por ahí (la página que se mira va primero).

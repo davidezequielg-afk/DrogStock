@@ -10,10 +10,10 @@
     --ac: #4f46e5;
     --ac-tx: #ffffff;
     --ac-soft: #ede9fe;
-    --ok-bg: #dcfce7;   --ok-tx: #16a34a;
-    --low-bg: #fef3c7;  --low-tx: #b45309;
-    --no-bg: #fee2e2;   --no-tx: #dc2626;
-    --neu-bg: #f1f5f9;  --neu-tx: #64748b;
+    --ok-bg: #dcfce7;   --ok-tx: #166534;   /* 6,5:1 */
+    --low-bg: #fef3c7;  --low-tx: #92400e;  /* 6,4:1 */
+    --no-bg: #fee2e2;   --no-tx: #b91c1c;   /* 5,3:1 */
+    --neu-bg: #f1f5f9;  --neu-tx: #475569;  /* 6,9:1 */
     --shadow: 0 1px 3px rgb(15 23 42 / .06), 0 4px 16px -4px rgb(15 23 42 / .10);
     --shadow-lg: 0 2px 8px rgb(15 23 42 / .08), 0 16px 40px -8px rgb(15 23 42 / .14);
     --body: 'Inter', 'Segoe UI', system-ui, sans-serif;
@@ -194,8 +194,8 @@
   .btn.mini { padding: 7px 14px; font-size: .875rem; border-radius: 10px }
 
   /* ── Sitios (checkboxes droguerías) ──────────────────── */
-  .sitios { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; border: 0 }
-  .sitios legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .sitios { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 0; padding: 0; border: 0 }
+  .sitios-et { color: var(--mut); font-size: .875rem; margin-right: 2px }
   .sitio { position: relative }
   .sitio input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0 }
   .sitio span {
@@ -460,13 +460,23 @@
     padding: 12px 16px;
     border-radius: 12px;
     background: var(--ac-soft);
-    border-left: 3px solid var(--ac);
+    border: 1px solid color-mix(in srgb, var(--ac) 28%, transparent);
   }
   .msg.err {
     background: var(--no-bg);
     color: var(--no-tx);
-    border-left-color: var(--no-tx);
+    border-color: color-mix(in srgb, var(--no-tx) 32%, transparent);
   }
+
+  /* Avisos de una droguería (Stock): una línea chica, no un bloque. */
+  .nota { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; font-size: .875rem; line-height: 1.4; color: var(--mut) }
+  .nota .ico { flex: none; margin-top: 2px }
+  .nota.falla { color: var(--no-tx) }
+  .leyenda { margin: 8px 4px 0 }
+  .ayuda-corta { max-width: 58ch }
+  .faltas-buscar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px }
+  .faltas-buscar .campo { flex: 0 1 380px }
+  .leyenda b { color: var(--tx); font-weight: 600 }
 
   /* ── Indicador en vivo ────────────────────────────────── */
   .vivo {
@@ -515,6 +525,7 @@
     animation: entra .4s var(--ease) both;
     cursor: pointer;
   }
+  .aviso-vivo.con-accion { display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: default }
   .aviso-vivo.ok { border-color: var(--ok-tx); background: var(--ok-bg); color: var(--ok-tx) }
   .aviso-vivo.alerta { border-color: var(--low-tx); background: var(--low-bg); color: var(--low-tx) }
 
